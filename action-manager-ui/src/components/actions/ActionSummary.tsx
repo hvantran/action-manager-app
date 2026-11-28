@@ -352,7 +352,8 @@ export default function ActionSummary() {
   return (
     <>
       <ActionSummaryTemplate<ActionOverview>
-        pageTitle="Action Status Monitor"
+        pageTitle="Actions"
+        pageSubtitle="Manage action lifecycles, monitor job health, and trigger runs."
         breadcrumbs={breadcrumbs}
         headerActions={headerActions}
         floatingActions={floatingActions}
