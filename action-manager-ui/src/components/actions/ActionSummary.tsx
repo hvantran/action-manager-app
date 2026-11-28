@@ -35,11 +35,11 @@ const orderByStorageKey = 'action-manager-action-table-order';
 const viewModeStorageKey = 'action-manager-view-mode';
 
 function resolveInitialViewMode(): ActionSummaryViewMode {
-  const stored = LocalStorageService.getOrDefault(viewModeStorageKey, 'workspace');
+  const stored = LocalStorageService.getOrDefault(viewModeStorageKey, 'grid');
   if (stored === 'grid' || stored === 'list' || stored === 'workspace') {
     return stored;
   }
-  return 'workspace';
+  return 'grid';
 }
 
 export default function ActionSummary() {

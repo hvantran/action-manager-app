@@ -50,13 +50,13 @@ describe('ActionSummary', () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findAllByText('Lazada Price Poller')).toHaveLength(2);
+    expect(await screen.findByText('Lazada Price Poller')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Actions' })).toBeInTheDocument();
     expect(
       screen.getByText('Manage action lifecycles, monitor job health, and trigger runs.')
     ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Workspace/i })).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Cards/i })).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Cards/i })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('radio', { name: /List/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Initial/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Active/i })).toBeInTheDocument();
