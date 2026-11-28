@@ -1,17 +1,20 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  ActionManagerActionItem,
+  ActionManagerLifecycleCallbacks,
+  ActionManagerRecentJob,
+  ActionStatusFilterValue,
   ActionSummaryTemplate,
+  ActionSummaryViewMode,
+  Badge,
   ConfirmationDialog,
-  ViewModeToggle,
   ColumnMetadata,
   PagingResult,
   GenericActionMetadata,
   SpeedDialActionMetadata,
 } from '@hvantran/ui-component-library';
 import {
-  LayoutGrid,
-  List,
   RefreshCw,
   PlusCircle,
   Eye,
@@ -19,18 +22,25 @@ import {
   Star,
   Download,
 } from 'lucide-react';
-import { ActionAPI, ActionOverview, ROOT_BREADCRUMB } from '../AppConstants';
+import { ActionAPI, ActionOverview, JobOverview, ROOT_BREADCRUMB } from '../AppConstants';
 import {
   DataTypeDisplayer,
   LocalStorageService,
   RestClient,
 } from '../GenericConstants';
-import BoardView from './BoardView';
 
 const pageIndexStorageKey = 'action-manager-action-table-page-index';
 const pageSizeStorageKey = 'action-manager-action-table-size';
 const orderByStorageKey = 'action-manager-action-table-order';
 const viewModeStorageKey = 'action-manager-view-mode';
+
+function resolveInitialViewMode(): ActionSummaryViewMode {
+  const stored = LocalStorageService.getOrDefault(viewModeStorageKey, 'grid');
+  if (stored === 'grid' || stored === 'list' || stored === 'workspace') {
+    return stored;
+  }
+  return 'grid';
+}
 
 export default function ActionSummary() {
   const navigate = useNavigate();
@@ -38,49 +48,169 @@ export default function ActionSummary() {
   const initialPagingResult: PagingResult<ActionOverview> = { totalElements: 0, content: [] };
   const [pagingResult, setPagingResult] = useState<PagingResult<ActionOverview>>(initialPagingResult);
 
-  const [viewMode, setViewMode] = useState<'board' | 'list'>(
-    (LocalStorageService.getOrDefault(viewModeStorageKey, 'board') as 'board' | 'list')
-  );
+  const [viewMode, setViewMode] = useState<ActionSummaryViewMode>(resolveInitialViewMode);
+  const [statusFilter, setStatusFilter] = useState<ActionStatusFilterValue>('ALL');
+  const [searchText, setSearchText] = useState('');
+  const [selectedHash, setSelectedHash] = useState<string | undefined>(undefined);
+  const [recentJobs, setRecentJobs] = useState<ActionManagerRecentJob[]>([]);
+  const [recentJobsLoading, setRecentJobsLoading] = useState(false);
 
   const [pageIndex, setPageIndex] = useState(
     parseInt(LocalStorageService.getOrDefault(pageIndexStorageKey, 0), 10)
   );
   const [pageSize, setPageSize] = useState(
-    parseInt(LocalStorageService.getOrDefault(pageSizeStorageKey, 10), 10)
+    parseInt(LocalStorageService.getOrDefault(pageSizeStorageKey, 12), 10)
   );
   const [orderBy, setOrderBy] = useState(
     LocalStorageService.getOrDefault(orderByStorageKey, '-name')
   );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
-  const selectedAction = useRef<{ name: string; hash: string }>({ name: '', hash: '' });
+  const selectedAction = useRef<{ name: string; hash: string; status: string }>({
+    name: '',
+    hash: '',
+    status: '',
+  });
   const [deleteConfirmationDialogOpen, setDeleteConfirmationDialogOpen] = useState(false);
 
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
-  const boardRestClient = useMemo(() => new RestClient(() => {}), []);
+  const silentRestClient = useMemo(() => new RestClient(() => {}), []);
 
-  const handleViewModeChange = (mode: 'board' | 'list') => {
+  const handleViewModeChange = (mode: ActionSummaryViewMode) => {
     setViewMode(mode);
     LocalStorageService.put(viewModeStorageKey, mode);
   };
 
-  const loadActionList = () => {
+  const loadActions = useCallback(() => {
+    const queryPageIndex = viewMode === 'workspace' ? 0 : pageIndex;
+    const queryPageSize = viewMode === 'workspace' ? 100 : pageSize;
+    const statusParam = statusFilter === 'ALL' ? undefined : statusFilter;
+
     ActionAPI.loadActionSummarysAsync(
-      pageIndex,
-      pageSize,
+      queryPageIndex,
+      queryPageSize,
       orderBy,
       restClient,
       (result) => {
         setPagingResult(result);
-      }
+        if (result.content.length > 0) {
+          setSelectedHash((prev) =>
+            prev && result.content.some((a) => a.hash === prev) ? prev : result.content[0].hash
+          );
+        } else {
+          setSelectedHash(undefined);
+        }
+      },
+      statusParam
     );
-  };
+  }, [viewMode, pageIndex, pageSize, orderBy, statusFilter, restClient]);
 
   useEffect(() => {
-    if (viewMode === 'list') {
-      loadActionList();
+    loadActions();
+  }, [loadActions, refreshTrigger]);
+
+  useEffect(() => {
+    if (viewMode !== 'workspace' || !selectedHash) {
+      setRecentJobs([]);
+      return;
     }
-  }, [pageIndex, pageSize, orderBy, viewMode, refreshTrigger]);
+
+    let cancelled = false;
+    setRecentJobsLoading(true);
+    ActionAPI.loadRelatedJobsAsync(
+      0,
+      5,
+      '-startedAt',
+      selectedHash,
+      silentRestClient,
+      (result) => {
+        if (!cancelled) {
+          const jobs = ((result?.content || []) as JobOverview[]).map((job) => ({
+            hash: job.hash,
+            name: job.name,
+            status: job.status,
+            executionStatus: job.executionStatus,
+            startedAt: job.startedAt,
+            elapsedTime: job.elapsedTime,
+            updatedAt: job.updatedAt,
+          }));
+          setRecentJobs(jobs);
+          setRecentJobsLoading(false);
+        }
+      }
+    ).catch(() => {
+      if (!cancelled) {
+        setRecentJobs([]);
+        setRecentJobsLoading(false);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, selectedHash, refreshTrigger, silentRestClient]);
+
+  const filteredActions = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    if (!q) return pagingResult.content;
+    return pagingResult.content.filter(
+      (a) => a.name.toLowerCase().includes(q) || a.hash.toLowerCase().includes(q)
+    );
+  }, [pagingResult.content, searchText]);
+
+  const statusCounts = useMemo(() => {
+    if (statusFilter !== 'ALL') {
+      return { [statusFilter]: pagingResult.totalElements };
+    }
+    const counts: Partial<Record<ActionStatusFilterValue, number>> = {
+      ALL: pagingResult.totalElements,
+      INITIAL: 0,
+      ACTIVE: 0,
+      PAUSED: 0,
+      ARCHIVED: 0,
+      DELETED: 0,
+    };
+    pagingResult.content.forEach((a) => {
+      const key = a.status as ActionStatusFilterValue;
+      if (key in counts) {
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+    return counts;
+  }, [pagingResult, statusFilter]);
+
+  const triggerRefresh = useCallback(() => {
+    setRefreshTrigger((prev) => prev + 1);
+  }, []);
+
+  const lifecycleCallbacks: ActionManagerLifecycleCallbacks = useMemo(
+    () => ({
+      onToggleFavorite: (action: ActionManagerActionItem) => {
+        ActionAPI.setFavoriteAction(action.hash, !action.isFavorite, restClient, triggerRefresh);
+      },
+      onPause: (action: ActionManagerActionItem) => {
+        ActionAPI.pauseAction(action.hash, restClient, triggerRefresh);
+      },
+      onRestore: (action: ActionManagerActionItem) => {
+        ActionAPI.restoreAction(action.hash, restClient, triggerRefresh);
+      },
+      onArchive: (action: ActionManagerActionItem) => {
+        ActionAPI.archive(action.hash, restClient, triggerRefresh);
+      },
+      onExport: (action: ActionManagerActionItem) => {
+        ActionAPI.export(action.hash, action.name, restClient);
+      },
+      onDelete: (action: ActionManagerActionItem) => {
+        selectedAction.current = {
+          name: action.name,
+          hash: action.hash,
+          status: action.status,
+        };
+        setDeleteConfirmationDialogOpen(true);
+      },
+    }),
+    [restClient, triggerRefresh]
+  );
 
   const breadcrumbs = [
     { label: ROOT_BREADCRUMB, href: '#' },
@@ -120,7 +250,7 @@ export default function ActionSummary() {
       minWidth: 90,
       align: 'center',
       renderCell: (row) => (
-        <span className="text-emerald-600 font-semibold">{row.numberOfSuccessJobs}</span>
+        <Badge variant="success">{row.numberOfSuccessJobs}</Badge>
       ),
     },
     {
@@ -130,7 +260,9 @@ export default function ActionSummary() {
       minWidth: 90,
       align: 'center',
       renderCell: (row) => (
-        <span className="text-red-600 font-semibold">{row.numberOfFailureJobs}</span>
+        <Badge variant={row.numberOfFailureJobs > 0 ? 'danger' : 'neutral'}>
+          {row.numberOfFailureJobs}
+        </Badge>
       ),
     },
     {
@@ -140,7 +272,7 @@ export default function ActionSummary() {
       minWidth: 90,
       align: 'center',
       renderCell: (row) => (
-        <span className="text-purple-600 font-semibold">{row.numberOfPendingJobs}</span>
+        <Badge variant="warning">{row.numberOfPendingJobs}</Badge>
       ),
     },
     {
@@ -161,9 +293,7 @@ export default function ActionSummary() {
           actionLabel: 'Toggle Favorite',
           actionName: 'toggleFavorite',
           onClick: (row: ActionOverview) => () => {
-            ActionAPI.setFavoriteAction(row.hash, !row.isFavorite, restClient, () => {
-              loadActionList();
-            });
+            ActionAPI.setFavoriteAction(row.hash, !row.isFavorite, restClient, triggerRefresh);
           },
         },
         {
@@ -185,7 +315,7 @@ export default function ActionSummary() {
           actionLabel: 'Delete',
           actionName: 'deleteAction',
           onClick: (row: ActionOverview) => () => {
-            selectedAction.current = { name: row.name, hash: row.hash };
+            selectedAction.current = { name: row.name, hash: row.hash, status: row.status };
             setDeleteConfirmationDialogOpen(true);
           },
         },
@@ -198,12 +328,7 @@ export default function ActionSummary() {
       actionIcon: <RefreshCw className="w-4 h-4" />,
       actionLabel: 'Refresh actions',
       actionName: 'refreshAction',
-      onClick: () => {
-        setRefreshTrigger((prev) => prev + 1);
-        if (viewMode === 'list') {
-          loadActionList();
-        }
-      },
+      onClick: triggerRefresh,
     },
     {
       actionIcon: <PlusCircle className="w-4 h-4" />,
@@ -222,115 +347,96 @@ export default function ActionSummary() {
     },
   ];
 
+  const isPermanentDelete = selectedAction.current.status === 'DELETED';
+
   return (
     <>
-      {viewMode === 'board' ? (
-        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 font-sans">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <div className="flex items-center gap-2 text-xs text-secondary-500 mb-1">
-                <span>{ROOT_BREADCRUMB}</span>
-                <span>/</span>
-                <span>Summary</span>
-              </div>
-              <h1 className="text-2xl font-bold text-secondary-900 dark:text-white">
-                Action Status Monitor
-              </h1>
-            </div>
-            <div className="flex items-center gap-3">
-              <ViewModeToggle<'board' | 'list'>
-                mode={viewMode}
-                modes={[
-                  { value: 'board', label: 'Board', icon: <LayoutGrid className="w-3.5 h-3.5 mr-1" /> },
-                  { value: 'list', label: 'List', icon: <List className="w-3.5 h-3.5 mr-1" /> },
-                ]}
-                onChange={handleViewModeChange}
-                size="sm"
-              />
-              <button
-                type="button"
-                aria-label="Refresh actions"
-                onClick={() => {
-                  setRefreshTrigger((prev) => prev + 1);
-                }}
-                className="p-2 rounded-btn text-secondary-600 dark:text-secondary-300 hover:bg-secondary-100 dark:hover:bg-secondary-800 transition-colors"
-              >
-                <RefreshCw className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/actions/new')}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-btn bg-primary-600 text-white hover:bg-primary-700 font-medium text-xs shadow-sm transition-colors"
-              >
-                <PlusCircle className="w-4 h-4" />
-                <span>New Action</span>
-              </button>
-            </div>
-          </div>
-
-          <BoardView
-            restClient={boardRestClient}
-            refreshTrigger={refreshTrigger}
-            onStatusChange={() => setRefreshTrigger((prev) => prev + 1)}
-          />
-        </div>
-      ) : (
-        <ActionSummaryTemplate<ActionOverview>
-          pageTitle="Action Status Monitor"
-          breadcrumbs={breadcrumbs}
-          headerActions={headerActions}
-          floatingActions={floatingActions}
-          defaultViewMode="list"
-          boardProps={{
-            columns: [],
-            renderCard: () => null,
-          }}
-          onViewModeChange={handleViewModeChange}
-          tableProps={{
-            name: 'Action Overview',
-            columns,
-            keyColumn: 'hash',
-            loading: processTracking,
-            pagingResult,
-            pagingOptions: {
-              pageIndex,
-              pageSize,
-              orderBy,
-              searchText: '',
-              rowsPerPageOptions: [10, 20, 50, 100],
-              onPageChange: (pIndex, pSize, pOrderBy) => {
-                setPageIndex(pIndex);
-                setPageSize(pSize);
-                setOrderBy(pOrderBy);
-                LocalStorageService.put(pageIndexStorageKey, pIndex);
-                LocalStorageService.put(pageSizeStorageKey, pSize);
-                LocalStorageService.put(orderByStorageKey, pOrderBy);
-              },
+      <ActionSummaryTemplate<ActionOverview>
+        pageTitle="Actions"
+        pageSubtitle="Manage action lifecycles, monitor job health, and trigger runs."
+        breadcrumbs={breadcrumbs}
+        headerActions={headerActions}
+        floatingActions={floatingActions}
+        viewMode={viewMode}
+        onViewModeChange={handleViewModeChange}
+        statusFilterBarProps={{
+          activeStatus: statusFilter,
+          counts: statusCounts,
+          onStatusChange: (nextStatus) => {
+            setStatusFilter(nextStatus);
+            setPageIndex(0);
+            LocalStorageService.put(pageIndexStorageKey, 0);
+          },
+        }}
+        workspaceProps={{
+          actions: filteredActions,
+          selectedHash,
+          onSelectAction: (action) => setSelectedHash(action.hash),
+          onOpenDetail: (action) => navigate(`/actions/${action.hash}`),
+          callbacks: lifecycleCallbacks,
+          recentJobs,
+          recentJobsLoading,
+          onJobClick: (job, action) => navigate(`/actions/${action.hash}/jobs/${job.hash}`),
+          loading: processTracking,
+          searchText,
+          onSearchChange: setSearchText,
+        }}
+        gridProps={{
+          actions: filteredActions,
+          loading: processTracking,
+          onActionClick: (action) => navigate(`/actions/${action.hash}`),
+          callbacks: lifecycleCallbacks,
+          searchText,
+          onSearchChange: setSearchText,
+          totalCount: statusFilter === 'ALL' ? filteredActions.length : pagingResult.totalElements,
+          pageIndex,
+          pageSize,
+          onPageChange: (nextIndex) => {
+            setPageIndex(nextIndex);
+            LocalStorageService.put(pageIndexStorageKey, nextIndex);
+          },
+        }}
+        tableProps={{
+          name: 'Action Overview',
+          columns,
+          keyColumn: 'hash',
+          loading: processTracking,
+          pagingResult,
+          pagingOptions: {
+            pageIndex,
+            pageSize,
+            orderBy,
+            searchText,
+            rowsPerPageOptions: [10, 20, 50, 100],
+            onPageChange: (pIndex, pSize, pOrderBy) => {
+              setPageIndex(pIndex);
+              setPageSize(pSize);
+              setOrderBy(pOrderBy);
+              LocalStorageService.put(pageIndexStorageKey, pIndex);
+              LocalStorageService.put(pageSizeStorageKey, pSize);
+              LocalStorageService.put(orderByStorageKey, pOrderBy);
             },
-            onRowClickCallback: (row: ActionOverview) => navigate(`/actions/${row.hash}`),
-          }}
-        />
-      )}
+          },
+          onRowClickCallback: (row: ActionOverview) => navigate(`/actions/${row.hash}`),
+        }}
+      />
 
       <ConfirmationDialog
         open={deleteConfirmationDialogOpen}
-        title="Delete Action"
+        title={isPermanentDelete ? 'Permanently Delete Action' : 'Delete Action'}
         content={
-          <p>
-            Are you sure you want to delete action <b>{selectedAction.current.name}</b>?
-          </p>
+          isPermanentDelete
+            ? `Are you sure you want to permanently delete "${selectedAction.current.name}"? This cannot be undone.`
+            : `Are you sure you want to move "${selectedAction.current.name}" to Deleted?`
         }
-        positiveText="Yes, Delete"
+        positiveText={isPermanentDelete ? 'Permanently Delete' : 'Yes, Delete'}
         negativeText="Cancel"
         negativeAction={() => setDeleteConfirmationDialogOpen(false)}
         positiveAction={() => {
-          ActionAPI.deleteAction(selectedAction.current.hash, restClient, () => {
-            if (viewMode === 'list') {
-              loadActionList();
-            } else {
-              setRefreshTrigger((prev) => prev + 1);
-            }
-          });
+          const deleteFn = isPermanentDelete
+            ? ActionAPI.permanentDeleteAction
+            : ActionAPI.softDeleteAction;
+          deleteFn(selectedAction.current.hash, restClient, triggerRefresh);
           setDeleteConfirmationDialogOpen(false);
         }}
       />
