@@ -1486,10 +1486,10 @@
   resolved "https://registry.npmjs.org/@humanwhocodes/object-schema/-/object-schema-2.0.3.tgz"
   integrity sha512-93zYdMES/c1D69yZiKDBj0V24vqNzB/koF26KPaagAfd3P/4gUlh3Dys5ogAK+Exi9QyzlD8x/08Zt7wIKcDcA==
 
-"@hvantran/ui-component-library@^1.0.60":
-  version "1.0.60"
-  resolved "https://npm.pkg.github.com/download/@hvantran/ui-component-library/1.0.60/adaa8d4507898a65ac21bfe120ba596fb61afec4#adaa8d4507898a65ac21bfe120ba596fb61afec4"
-  integrity sha512-16Bb/6wl02kJLdR9FRNWAslZRIgz0dAYteBo77XMZjuOJBAwl0DvOR+fIIoW4e9NIZJY98WUBpGZ3JvF0mYpdA==
+"@hvantran/ui-component-library@^1.0.61":
+  version "1.0.61"
+  resolved "https://npm.pkg.github.com/download/@hvantran/ui-component-library/1.0.61/5afef14e87955b180d7e97196ac9e83713f01e88#5afef14e87955b180d7e97196ac9e83713f01e88"
+  integrity sha512-xVnnbaAFl3O6A9JzslMftme1VtrhDtbaX0oppgtyCOgygHRj0AaeSftbJL0T/RxswbQg6yya4ZB5ftn3BmT1iA==
   dependencies:
     "@codemirror/lang-javascript" "^6.2.2"
     "@codemirror/lang-json" "^6.0.1"
