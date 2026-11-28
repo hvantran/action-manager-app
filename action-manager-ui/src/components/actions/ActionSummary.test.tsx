@@ -1,11 +1,12 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import ActionSummary from './ActionSummary';
 import { ActionAPI } from '../AppConstants';
 
 describe('ActionSummary', () => {
   beforeEach(() => {
+    localStorage.clear();
     (window as any)._env_ = {
       REACT_APP_ACTION_MANAGER_BACKEND_URL: 'http://localhost:6081/api/action-manager',
       REACT_APP_TEMPLATE_MANAGER_BACKEND_URL: 'http://localhost:6082',
@@ -42,7 +43,7 @@ describe('ActionSummary', () => {
     jest.restoreAllMocks();
   });
 
-  it('renders ActionSummaryTemplate with Workspace, Cards, List and status filter tabs', async () => {
+  it('renders ActionSummaryTemplate with heading, Workspace, Cards, List and status filter tabs', async () => {
     render(
       <MemoryRouter>
         <ActionSummary />
@@ -50,6 +51,10 @@ describe('ActionSummary', () => {
     );
 
     expect(await screen.findAllByText('Lazada Price Poller')).toHaveLength(2);
+    expect(screen.getByRole('heading', { name: 'Actions' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Manage action lifecycles, monitor job health, and trigger runs.')
+    ).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Workspace/i })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Cards/i })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /List/i })).toBeInTheDocument();
@@ -58,5 +63,30 @@ describe('ActionSummary', () => {
     expect(screen.getByRole('tab', { name: /Paused/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Archived/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Deleted/i })).toBeInTheDocument();
+  });
+
+  it('switches between Workspace, Cards, and List views and filters by status', async () => {
+    render(
+      <MemoryRouter>
+        <ActionSummary />
+      </MemoryRouter>
+    );
+
+    await screen.findAllByText('Lazada Price Poller');
+
+    fireEvent.click(screen.getByRole('radio', { name: /Cards/i }));
+    expect(screen.getByText('1 action')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Paused/i }));
+    await waitFor(() => {
+      expect(ActionAPI.loadActionSummarysAsync).toHaveBeenLastCalledWith(
+        0,
+        12,
+        '-name',
+        expect.anything(),
+        expect.any(Function),
+        'PAUSED'
+      );
+    });
   });
 });
