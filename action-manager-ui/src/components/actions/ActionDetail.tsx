@@ -2,6 +2,9 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ActionDetailTemplate,
+  ActionManagerCreateNotifierModal,
+  ActionManagerJobConsumerStatus,
+  ActionManagerNotifierConfigPayload,
   ConfirmationDialog,
   JobStatusBadge,
   TextTruncate,
@@ -30,8 +33,12 @@ import {
 import {
   ActionAPI,
   ActionDetails,
+  DEFAULT_SLACK_WEBHOOK,
   JobAPI,
   JobOverview,
+  KAFKA_NOTIFIER_BASE_URL,
+  KafkaNotifierAPI,
+  NotifierConfigurationRequest,
   ACTION_STATUS_SELECTION,
   ROOT_BREADCRUMB,
 } from '../AppConstants';
@@ -62,6 +69,8 @@ export default function ActionDetail() {
   });
   const [jobProcessTracking, setJobProcessTracking] = useState(false);
   const [deleteJobDialogOpen, setDeleteJobDialogOpen] = useState(false);
+  const [notifierModalOpen, setNotifierModalOpen] = useState(false);
+  const [selectedJobForNotifier, setSelectedJobForNotifier] = useState('');
   const selectedJob = useRef({ jobId: '', jobName: '' });
 
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
@@ -259,6 +268,31 @@ export default function ActionDetail() {
       minWidth: 100,
     },
     {
+      id: 'hasActiveConsumer',
+      label: 'Consumer',
+      minWidth: 110,
+      align: 'center',
+      renderCell: (row: JobOverview) => (
+        <ActionManagerJobConsumerStatus
+          jobName={row.name}
+          jobStatus={row.status}
+          hasActiveConsumer={Boolean(row.hasActiveConsumer)}
+          showLabel={true}
+          onViewConfig={() => {
+            const topic = KafkaNotifierAPI.formatTopicName(row.name);
+            window.open(
+              `${KAFKA_NOTIFIER_BASE_URL}/spring-kafka-notifier/api/v1/notifier-configurations/topics/${encodeURIComponent(topic)}`,
+              '_blank'
+            );
+          }}
+          onCreateConfig={() => {
+            setSelectedJobForNotifier(row.name);
+            setNotifierModalOpen(true);
+          }}
+        />
+      ),
+    },
+    {
       id: 'executionStatus',
       label: 'Execution Status',
       isSortable: true,
@@ -436,6 +470,23 @@ export default function ActionDetail() {
             loadJobs();
           });
           setDeleteJobDialogOpen(false);
+        }}
+      />
+
+      <ActionManagerCreateNotifierModal
+        isOpen={notifierModalOpen}
+        jobName={selectedJobForNotifier}
+        topic={KafkaNotifierAPI.formatTopicName(selectedJobForNotifier)}
+        defaultWebhookUrl={DEFAULT_SLACK_WEBHOOK}
+        onClose={() => setNotifierModalOpen(false)}
+        onSubmit={async (payload: ActionManagerNotifierConfigPayload) => {
+          await KafkaNotifierAPI.createNotifierConfiguration(
+            payload as NotifierConfigurationRequest,
+            restClient,
+            () => {
+              loadJobs();
+            }
+          );
         }}
       />
     </>

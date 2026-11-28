@@ -59,9 +59,10 @@ export default function ActionSummary() {
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
   const boardRestClient = useMemo(() => new RestClient(() => {}), []);
 
-  const handleViewModeChange = (mode: 'board' | 'list') => {
-    setViewMode(mode);
-    LocalStorageService.put(viewModeStorageKey, mode);
+  const handleViewModeChange = (mode: string) => {
+    const resolved = mode === 'list' ? 'list' : 'board';
+    setViewMode(resolved);
+    LocalStorageService.put(viewModeStorageKey, resolved);
   };
 
   const loadActionList = () => {
