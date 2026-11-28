@@ -67,8 +67,19 @@ export class DataTypeDisplayer {
       return '';
     }
 
-    const createdAtDate = new Date(value);
-    return createdAtDate.toString();
+    const ms = value < 1e12 ? value * 1000 : value;
+    const date = new Date(ms);
+    if (Number.isNaN(date.getTime())) {
+      return '';
+    }
+    return new Intl.DateTimeFormat('en-US', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
   }
 }
 
