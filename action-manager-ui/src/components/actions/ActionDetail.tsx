@@ -231,13 +231,13 @@ export default function ActionDetail() {
     {
       actionName: 'export',
       actionLabel: 'Export Action',
-      actionIcon: <Download className="w-4 h-4" />,
+      actionIcon: <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
       onClick: handleExport,
     },
     {
       actionName: 'archive',
       actionLabel: 'Archive Action',
-      actionIcon: <Archive className="w-4 h-4" />,
+      actionIcon: <Archive className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />,
       onClick: handleArchive,
     },
     {
