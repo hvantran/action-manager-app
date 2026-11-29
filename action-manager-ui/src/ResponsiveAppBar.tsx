@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AppSwitcher, AppSwitcherItem, AppTopBar, SearchBar } from '@hvantran/ui-component-library';
+import { AppSwitcher, AppSwitcherItem, AppTopBar, Button, SearchBar } from '@hvantran/ui-component-library';
 import { User, Bell, LogOut } from 'lucide-react';
 import { useFailureStatistics } from './hooks/useFailureStatistics';
 import { useUserInfo } from './hooks/useUserInfo';
@@ -93,33 +93,34 @@ export default function PrimarySearchAppBar({
   );
 
   const notificationsButton = (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="sm"
       title={`Show ${failureCount} failed jobs`}
       aria-label={`Show ${failureCount} failed jobs`}
       onClick={handleNotificationClick}
-      className="relative p-2 rounded-btn text-secondary-500 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-white hover:bg-secondary-100 dark:hover:bg-secondary-800 transition-colors"
+      icon={<Bell className="w-5 h-5" />}
+      className="relative p-2 gap-0 rounded-btn text-secondary-500 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-white hover:bg-secondary-100 dark:hover:bg-secondary-800 transition-colors"
     >
-      <Bell className="w-5 h-5" />
-      {failureCount > 0 && (
+      {failureCount > 0 ? (
         <span className="absolute top-1 right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold leading-none text-white bg-error-500 rounded-full transform translate-x-1/4 -translate-y-1/4">
           {failureCount}
         </span>
-      )}
-    </button>
+      ) : undefined}
+    </Button>
   );
 
   const userProfile = (
     <div className="relative" ref={profileRef}>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         title="User menu"
         aria-label="User menu"
         onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-        className="p-2 rounded-btn text-secondary-500 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-white hover:bg-secondary-100 dark:hover:bg-secondary-800 transition-colors"
-      >
-        <User className="w-5 h-5" />
-      </button>
+        icon={<User className="w-5 h-5" />}
+        className="p-2 gap-0 rounded-btn text-secondary-500 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-white hover:bg-secondary-100 dark:hover:bg-secondary-800 transition-colors"
+      />
 
       {isProfileMenuOpen && (
         <div className="absolute right-0 mt-2 w-64 p-3 rounded-xl border border-secondary-200 dark:border-secondary-800 bg-surface-card-light dark:bg-surface-card-dark shadow-xl z-50">
@@ -137,14 +138,17 @@ export default function PrimarySearchAppBar({
             </p>
           </div>
           <div className="pt-2">
-            <button
-              type="button"
+            <Button
+              variant="ghost"
+              size="sm"
+              fullWidth
+              textJustify="left"
               onClick={handleLogout}
-              className="flex items-center gap-2 w-full px-3 py-2 text-xs font-medium text-error-600 dark:text-error-400 hover:bg-error-50 dark:hover:bg-error-950/40 rounded-lg transition-colors text-left"
+              icon={<LogOut className="w-4 h-4" />}
+              className="px-3 py-2 text-xs font-medium text-error-600 dark:text-error-400 hover:text-error-700 dark:hover:text-error-300 hover:bg-error-50 dark:hover:bg-error-950/40 rounded-lg transition-colors"
             >
-              <LogOut className="w-4 h-4" />
-              <span>Logout</span>
-            </button>
+              Logout
+            </Button>
           </div>
         </div>
       )}

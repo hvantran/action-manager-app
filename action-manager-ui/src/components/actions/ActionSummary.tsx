@@ -297,7 +297,7 @@ export default function ActionSummary() {
           },
         },
         {
-          actionIcon: <Download className="w-4 h-4" />,
+          actionIcon: <Download className="w-4 h-4 text-blue-600 dark:text-blue-400" />,
           actionLabel: 'Export Action',
           actionName: 'exportAction',
           onClick: (row: ActionOverview) => () => {
@@ -305,7 +305,7 @@ export default function ActionSummary() {
           },
         },
         {
-          actionIcon: <Eye className="w-4 h-4" />,
+          actionIcon: <Eye className="w-4 h-4 text-secondary-600 dark:text-secondary-300" />,
           actionLabel: 'View details',
           actionName: 'viewDetails',
           onClick: (row: ActionOverview) => () => navigate(`/actions/${row.hash}`),

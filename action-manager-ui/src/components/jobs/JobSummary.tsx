@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  Button,
   JobSummaryTemplate,
   ConfirmationDialog,
   JobStatusBadge,
@@ -182,13 +183,14 @@ export default function JobSummary() {
       actionIcon: (
         <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-primary-50 text-primary-700 dark:bg-primary-950/40 dark:text-primary-300 border border-primary-200 dark:border-primary-800">
           Status: {statusFilter}
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="Clear status filter"
             onClick={clearFilter}
-            className="hover:text-primary-900 transition-colors"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+            icon={<X className="w-3.5 h-3.5" />}
+            className="p-0.5 gap-0 hover:text-primary-900 hover:bg-transparent transition-colors"
+          />
         </span>
       ),
       onClick: clearFilter,
