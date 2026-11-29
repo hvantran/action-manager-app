@@ -5,6 +5,7 @@ import com.hoatv.action.manager.api.ActionManagerService;
 import com.hoatv.action.manager.api.JobManagerService;
 import com.hoatv.action.manager.collections.ActionDocument;
 import com.hoatv.action.manager.collections.ActionStatus;
+import com.hoatv.action.manager.collections.JobDocument;
 import com.hoatv.action.manager.dtos.ActionDefinitionDTO;
 import com.hoatv.action.manager.dtos.ActionOverviewDTO;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
@@ -199,16 +200,39 @@ public class ActionControllerV1 {
         return ResponseEntity.ok(new PageResponseDTO<>(actionResults));
     }
 
+    private static final Map<String, String> JOB_SORT_FIELDS = Map.of(
+            "name", JobDocument.Fields.jobName,
+            "status", JobDocument.Fields.jobStatus,
+            "isSchedule", JobDocument.Fields.isScheduled,
+            "startedAt", JobDocument.Fields.createdAt,
+            "updatedAt", JobDocument.Fields.updatedAt,
+            "createdAt", JobDocument.Fields.createdAt
+    );
+
+    private static Sort resolveJobSort(String orderBy) {
+        if (orderBy == null || orderBy.isBlank()) {
+            return Sort.by(Sort.Order.desc(JobDocument.Fields.createdAt));
+        }
+        boolean descending = orderBy.startsWith("-");
+        String rawField = descending ? orderBy.substring(1) : orderBy;
+        String targetField = JOB_SORT_FIELDS.get(rawField);
+        if (targetField == null) {
+            return Sort.by(Sort.Order.desc(JobDocument.Fields.createdAt));
+        }
+        return descending ? Sort.by(Sort.Order.desc(targetField)) : Sort.by(Sort.Order.asc(targetField));
+    }
+
     @GetMapping(value = "/{actionId}/jobs", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> getJobsFromAction(@PathVariable("actionId") String actionId,
                                                     @RequestParam("pageIndex") @Min(0) int pageIndex,
                                                     @RequestParam("pageSize") @Min(0) int pageSize,
+                                                    @RequestParam(value = "orderBy", required = false) String orderBy,
                                                     @RequestParam(value = "searchText", required = false, defaultValue = "") String searchText) {
 
-        Sort defaultSorting = Sort.by(Sort.Order.desc(ActionDocument.Fields.createdAt));
+        Sort sorting = resolveJobSort(orderBy);
         String actualSearchText = searchText.isEmpty() ? null : searchText;
         Page<JobOverviewDTO> actionResults =
-                jobManagerService.getJobsFromAction(actionId, PageRequest.of(pageIndex, pageSize, defaultSorting), actualSearchText);
+                jobManagerService.getJobsFromAction(actionId, PageRequest.of(pageIndex, pageSize, sorting), actualSearchText);
         return ResponseEntity.ok(new PageResponseDTO<>(actionResults));
     }
 
