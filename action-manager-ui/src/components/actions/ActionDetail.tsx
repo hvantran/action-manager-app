@@ -295,7 +295,6 @@ export default function ActionDetail() {
     {
       id: 'executionStatus',
       label: 'Execution Status',
-      isSortable: true,
       minWidth: 140,
       renderCell: (row: JobOverview) => (
         <JobStatusBadge status={(row.executionStatus || 'PENDING') as any} />
