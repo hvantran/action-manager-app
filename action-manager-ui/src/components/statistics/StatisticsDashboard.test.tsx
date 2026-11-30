@@ -66,9 +66,11 @@ describe('StatisticsDashboard', () => {
     );
 
     expect(await screen.findByText('00:00:01.450')).toBeInTheDocument();
-    expect(screen.getByText('15')).toBeInTheDocument();
+    expect(screen.getAllByText('15').length).toBeGreaterThan(0);
     expect(screen.getAllByText('10').length).toBeGreaterThan(0);
     expect(screen.getByText('66.7% success rate')).toBeInTheDocument();
+    expect(screen.getByText('Job Status Distribution')).toBeInTheDocument();
+    expect(screen.getByText('Failures by Action')).toBeInTheDocument();
     expect(screen.getByText('Fetch Lazada Price')).toBeInTheDocument();
     expect(screen.getByText('HTTP 503 Service Unavailable')).toBeInTheDocument();
 
@@ -104,6 +106,6 @@ describe('StatisticsDashboard', () => {
     );
 
     expect(await screen.findByText('No failing jobs')).toBeInTheDocument();
-    expect(screen.getByText('No failing actions')).toBeInTheDocument();
+    expect(screen.getAllByText('No failing actions').length).toBeGreaterThan(0);
   });
 });
