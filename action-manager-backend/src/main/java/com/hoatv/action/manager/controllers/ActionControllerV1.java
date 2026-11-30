@@ -276,8 +276,7 @@ public class ActionControllerV1 {
 
     @PostMapping(path = "/validations", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> validate(@RequestBody @Valid ActionDefinitionDTO actionDefinition) {
-        actionManagerService.dryRun(actionDefinition);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(actionManagerService.dryRun(actionDefinition));
     }
 
     @PutMapping(path = "/{actionId}/archive", produces = MediaType.APPLICATION_JSON_VALUE)

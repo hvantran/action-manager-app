@@ -26,6 +26,7 @@ import {
 import {
   JobAPI,
   ActionAPI,
+  DryRunResult,
   JobDetailMetadata,
   TemplateAPI,
   TemplateOverview,
@@ -37,6 +38,7 @@ import {
 } from '../AppConstants';
 import { RestClient } from '../GenericConstants';
 import JobExecutionHistory from './JobExecutionHistory';
+import DryRunResultModal from './DryRunResultModal';
 
 export default function JobDetail() {
   const navigate = useNavigate();
@@ -55,6 +57,10 @@ export default function JobDetail() {
   const [processTracking, setCircleProcessOpen] = useState(false);
   const [executionRefreshKey, setExecutionRefreshKey] = useState(0);
   const [deleteConfirmationDialogOpen, setDeleteConfirmationDialogOpen] = useState(false);
+  const [dryRunModalOpen, setDryRunModalOpen] = useState(false);
+  const [dryRunLoading, setDryRunLoading] = useState(false);
+  const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
+  const [dryRunError, setDryRunError] = useState<string | null>(null);
 
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
   const executionRestClient = useMemo(() => new RestClient(() => {}), []);
@@ -286,7 +292,19 @@ export default function JobDetail() {
       actionName: 'dryRun',
       actionLabel: 'Dry Run',
       actionIcon: <Wrench className="w-4 h-4" />,
-      onClick: () => JobAPI.dryRun(restClient, properties as any, actionId),
+      onClick: () => {
+        setDryRunResult(null);
+        setDryRunError(null);
+        setDryRunLoading(true);
+        setDryRunModalOpen(true);
+        JobAPI.dryRun(
+          restClient,
+          properties as any,
+          actionId,
+          (result) => setDryRunResult(result),
+          (errorMessage) => setDryRunError(errorMessage)
+        ).finally(() => setDryRunLoading(false));
+      },
     },
     {
       actionName: 'delete',
@@ -361,6 +379,14 @@ export default function JobDetail() {
           });
           setDeleteConfirmationDialogOpen(false);
         }}
+      />
+
+      <DryRunResultModal
+        isOpen={dryRunModalOpen}
+        onClose={() => setDryRunModalOpen(false)}
+        loading={dryRunLoading}
+        result={dryRunResult}
+        requestError={dryRunError}
       />
     </div>
   );

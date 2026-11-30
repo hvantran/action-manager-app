@@ -88,8 +88,7 @@ public class JobControllerV1 {
     public ResponseEntity<Object> validate(@RequestBody @Valid JobDefinitionDTO jobDefinitionDTO,
                                          @RequestParam("actionId") String actionId) {
         Optional<ActionDefinitionDTO> actionOptional = actionManagerService.getActionById(actionId);
-        jobManagerService.processNonePersistenceJob(jobDefinitionDTO, actionOptional.orElseThrow());
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(jobManagerService.processNonePersistenceJob(jobDefinitionDTO, actionOptional.orElseThrow()));
     }
 
     @PutMapping(path = "/{jobId}/pause", produces = MediaType.APPLICATION_JSON_VALUE)

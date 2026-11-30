@@ -410,10 +410,21 @@ class ActionControllerV1Test {
     @WithMockUser(roles = "ADMIN")
     @Test
     void testDryRunSuccess () throws Exception {
+        com.hoatv.action.manager.dtos.DryRunResultDTO resultDTO =
+                com.hoatv.action.manager.dtos.DryRunResultDTO.builder()
+                        .jobName("Job 1")
+                        .status(com.hoatv.action.manager.collections.JobExecutionStatus.SUCCESS)
+                        .result("ok")
+                        .elapsedTimeMs(5L)
+                        .build();
+        Mockito.when(actionManagerService.dryRun(any())).thenReturn(List.of(resultDTO));
+
         mockMvc.perform(post("/v1/actions/validations")
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(getActionDefinitionDTO())))
-               .andExpect(status().isNoContent());
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$[0].jobName").value("Job 1"))
+               .andExpect(jsonPath("$[0].status").value("SUCCESS"));
     }
 
     private JobDefinitionDTO getJobDefinitionDTO () {

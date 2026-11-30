@@ -134,17 +134,29 @@ class JobControllerV1Test {
     }
 
     @Test
-    void testDryRunReturnsNoContentWhenValidInput() throws Exception {
+    void testDryRunReturnsOkWithResultWhenValidInput() throws Exception {
         JobDefinitionDTO job = getJobDefinitionDTO();
         String actionId = "action1";
         ActionDefinitionDTO action = new ActionDefinitionDTO();
         Mockito.when(actionManagerService.getActionById(actionId)).thenReturn(Optional.of(action));
+        com.hoatv.action.manager.dtos.DryRunResultDTO dryRunResult =
+                com.hoatv.action.manager.dtos.DryRunResultDTO.builder()
+                        .jobName(job.getJobName())
+                        .status(com.hoatv.action.manager.collections.JobExecutionStatus.SUCCESS)
+                        .result("ok")
+                        .elapsedTimeMs(12L)
+                        .build();
+        Mockito.when(jobManagerService.processNonePersistenceJob(Mockito.any(), Mockito.any()))
+                .thenReturn(dryRunResult);
 
         mockMvc.perform(post("/v1/jobs/validations")
                             .param("actionId", actionId)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(objectMapper.writeValueAsString(job)))
-               .andExpect(status().isNoContent());
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.status").value("SUCCESS"))
+               .andExpect(jsonPath("$.result").value("ok"))
+               .andExpect(jsonPath("$.elapsedTimeMs").value(12));
 
         Mockito.verify(jobManagerService).processNonePersistenceJob(Mockito.any(), Mockito.any());
     }

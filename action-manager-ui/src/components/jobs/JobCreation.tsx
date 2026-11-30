@@ -5,9 +5,12 @@ import {
   StepMetadata,
   PropertyMetadata,
   PropType,
+  Button,
 } from '@hvantran/ui-component-library';
+import { Wrench } from 'lucide-react';
 import {
   DEFAULT_JOB_CONTENT,
+  DryRunResult,
   JOB_CATEGORY_VALUES,
   JOB_OUTPUT_TARGET_VALUES,
   JOB_SCHEDULE_TIME_SELECTION,
@@ -17,6 +20,7 @@ import {
   ROOT_BREADCRUMB,
 } from '../AppConstants';
 import { RestClient } from '../GenericConstants';
+import DryRunResultModal from './DryRunResultModal';
 
 export default function JobCreation() {
   const navigate = useNavigate();
@@ -31,6 +35,10 @@ export default function JobCreation() {
 
   const [activeStep, setActiveStep] = useState(0);
   const [processTracking, setCircleProcessOpen] = useState(false);
+  const [dryRunModalOpen, setDryRunModalOpen] = useState(false);
+  const [dryRunLoading, setDryRunLoading] = useState(false);
+  const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
+  const [dryRunError, setDryRunError] = useState<string | null>(null);
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
 
   const [steps, setSteps] = useState<StepMetadata[]>([
@@ -191,17 +199,54 @@ export default function JobCreation() {
     { label: 'New Job' },
   ];
 
+  const handleDryRun = () => {
+    const props = steps[0].properties;
+    setDryRunResult(null);
+    setDryRunError(null);
+    setDryRunLoading(true);
+    setDryRunModalOpen(true);
+    JobAPI.dryRun(
+      restClient,
+      props as any,
+      actionId,
+      (result) => setDryRunResult(result),
+      (errorMessage) => setDryRunError(errorMessage)
+    ).finally(() => setDryRunLoading(false));
+  };
+
   return (
-    <JobCreationTemplate
-      pageTitle="Create New Job"
-      breadcrumbs={breadcrumbs}
-      steps={steps}
-      activeStep={activeStep}
-      onStepChange={setActiveStep}
-      onPropertyChange={handlePropertyChange}
-      onFinish={handleFinish}
-      onCancel={() => navigate(`/actions/${actionId}`)}
-      loading={processTracking}
-    />
+    <>
+      <JobCreationTemplate
+        pageTitle="Create New Job"
+        breadcrumbs={breadcrumbs}
+        steps={steps}
+        activeStep={activeStep}
+        onStepChange={setActiveStep}
+        onPropertyChange={handlePropertyChange}
+        onFinish={handleFinish}
+        onCancel={() => navigate(`/actions/${actionId}`)}
+        loading={processTracking}
+      />
+
+      <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pb-6 flex justify-end">
+        <Button
+          variant="outlined"
+          onClick={handleDryRun}
+          disabled={dryRunLoading}
+          className="inline-flex items-center gap-2"
+        >
+          <Wrench className="w-4 h-4" />
+          <span>Dry Run</span>
+        </Button>
+      </div>
+
+      <DryRunResultModal
+        isOpen={dryRunModalOpen}
+        onClose={() => setDryRunModalOpen(false)}
+        loading={dryRunLoading}
+        result={dryRunResult}
+        requestError={dryRunError}
+      />
+    </>
   );
 }
