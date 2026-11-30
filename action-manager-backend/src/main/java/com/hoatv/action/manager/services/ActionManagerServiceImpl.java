@@ -29,9 +29,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -147,63 +145,19 @@ public class ActionManagerServiceImpl implements ActionManagerService {
         jobManagerService.processBulkJobs(executionContexts);
     }
 
-    private static final Map<String, Integer> ACTION_STATUS_PRIORITY = Map.of(
-            ActionStatus.ACTIVE.name(), 0,
-            ActionStatus.PAUSED.name(), 1,
-            ActionStatus.ARCHIVED.name(), 2,
-            ActionStatus.INITIAL.name(), 3,
-            ActionStatus.DELETED.name(), 4
-    );
-
-    private static final Set<String> IN_MEMORY_SORT_PROPERTIES = Set.of(
-            ActionDocument.Fields.actionStatus,
-            "numberOfJobs",
-            "numberOfSuccessJobs",
-            "numberOfFailureJobs",
-            "numberOfPendingJobs",
-            "numberOfScheduleJobs"
-    );
-
-    private static final Map<String, Comparator<ActionOverviewDTO>> ACTION_OVERVIEW_COMPARATORS = Map.of(
-            ActionDocument.Fields.actionName,
-            Comparator.comparing(ActionOverviewDTO::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)),
-            ActionDocument.Fields.actionStatus,
-            Comparator.comparingInt(dto -> ACTION_STATUS_PRIORITY.getOrDefault(dto.getActionStatus(), Integer.MAX_VALUE)),
-            ActionDocument.Fields.createdAt,
-            Comparator.comparingLong(ActionOverviewDTO::getCreatedAt),
-            ActionDocument.Fields.isFavorite,
-            Comparator.comparing(ActionOverviewDTO::isFavorite),
-            "numberOfJobs",
-            Comparator.comparingLong(ActionOverviewDTO::getNumberOfJobs),
-            "numberOfSuccessJobs",
-            Comparator.comparingLong(ActionOverviewDTO::getNumberOfSuccessJobs),
-            "numberOfFailureJobs",
-            Comparator.comparingLong(ActionOverviewDTO::getNumberOfFailureJobs),
-            "numberOfPendingJobs",
-            Comparator.comparingLong(ActionOverviewDTO::getNumberOfPendingJobs),
-            "numberOfScheduleJobs",
-            Comparator.comparingLong(ActionOverviewDTO::getNumberOfScheduleJobs)
-    );
-
     @Override
     @LoggingMonitor(description = "Search actions with {argument0}")
     public Page<ActionOverviewDTO> search(String search, Pageable pageable) {
-        return getSortedActionOverviews(
-                () -> actionDocumentRepository.searchByNameOrDescription(search),
-                () -> actionDocumentRepository.searchByNameOrDescription(search, pageable),
-                pageable
-        );
+        Page<ActionDocument> actionDocuments = actionDocumentRepository.searchByNameOrDescriptionSorted(search, pageable);
+        return getActionOverviewDTOs(actionDocuments);
     }
 
     @Override
     @LoggingMonitor(description = "Get action by statuses: {argument0}, page info: ${argument1}")
     public Page<ActionOverviewDTO> getActions(List<ActionStatus> filterStatuses, Pageable pageable) {
         LOGGER.info("Get actions from statuses: {}", filterStatuses);
-        return getSortedActionOverviews(
-                () -> actionDocumentRepository.findByActionStatusIn(filterStatuses),
-                () -> actionDocumentRepository.findByActionStatusIn(filterStatuses, pageable),
-                pageable
-        );
+        Page<ActionDocument> actionDocuments = actionDocumentRepository.findByActionStatusInSorted(filterStatuses, pageable);
+        return getActionOverviewDTOs(actionDocuments);
     }
 
     @Override
@@ -570,48 +524,6 @@ public class ActionManagerServiceImpl implements ActionManagerService {
                 return null;
             }
         };
-    }
-
-    private Page<ActionOverviewDTO> getSortedActionOverviews(
-            Supplier<List<ActionDocument>> allDocsSupplier,
-            Supplier<Page<ActionDocument>> pagedDocsSupplier,
-            Pageable pageable) {
-        if (!requiresInMemorySort(pageable.getSort())) {
-            return getActionOverviewDTOs(pagedDocsSupplier.get());
-        }
-        Comparator<ActionOverviewDTO> comparator = buildActionComparator(pageable.getSort());
-        List<ActionOverviewDTO> dtos = allDocsSupplier.get().stream()
-                .map(this::toActionOverviewDTO)
-                .sorted(comparator)
-                .toList();
-        if (pageable.isUnpaged() || dtos.isEmpty()) {
-            return new PageImpl<>(dtos, pageable, dtos.size());
-        }
-        int start = (int) Math.min(pageable.getOffset(), dtos.size());
-        int end = Math.min(start + pageable.getPageSize(), dtos.size());
-        return new PageImpl<>(dtos.subList(start, end), pageable, dtos.size());
-    }
-
-    private static boolean requiresInMemorySort(Sort sort) {
-        if (sort.isUnsorted()) {
-            return false;
-        }
-        return sort.stream().anyMatch(order -> IN_MEMORY_SORT_PROPERTIES.contains(order.getProperty()));
-    }
-
-    private static Comparator<ActionOverviewDTO> buildActionComparator(Sort sort) {
-        Comparator<ActionOverviewDTO> combined = null;
-        for (Sort.Order order : sort) {
-            Comparator<ActionOverviewDTO> fieldComparator = ACTION_OVERVIEW_COMPARATORS.get(order.getProperty());
-            if (fieldComparator == null) {
-                continue;
-            }
-            if (order.isDescending()) {
-                fieldComparator = fieldComparator.reversed();
-            }
-            combined = (combined == null) ? fieldComparator : combined.thenComparing(fieldComparator);
-        }
-        return (combined != null) ? combined : (a, b) -> 0;
     }
 
     private Page<ActionOverviewDTO> getActionOverviewDTOs(Page<ActionDocument> actionDocuments) {

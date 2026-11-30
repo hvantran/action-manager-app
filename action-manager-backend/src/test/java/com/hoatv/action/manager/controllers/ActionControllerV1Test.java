@@ -174,10 +174,10 @@ class ActionControllerV1Test {
         mockMvc.perform(get("/v1/actions")
                             .param("pageIndex", "0")
                             .param("pageSize", "10")
-                            .param("orderBy", "-numberOfFailureJobs"))
+                            .param("orderBy", "-createdAt"))
                .andExpect(status().isOk());
 
-        PageRequest expected = PageRequest.of(0, 10, Sort.by(Sort.Order.desc("numberOfFailureJobs")));
+        PageRequest expected = PageRequest.of(0, 10, Sort.by(Sort.Order.desc("createdAt")));
         Mockito.verify(actionManagerService).getActions(anyList(), eq(expected));
     }
 

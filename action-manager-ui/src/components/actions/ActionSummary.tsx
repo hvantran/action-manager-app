@@ -239,14 +239,12 @@ export default function ActionSummary() {
     {
       id: 'numberOfJobs',
       label: 'Total Jobs',
-      isSortable: true,
       minWidth: 90,
       align: 'center',
     },
     {
       id: 'numberOfSuccessJobs',
       label: 'Success',
-      isSortable: true,
       minWidth: 90,
       align: 'center',
       renderCell: (row) => (
@@ -256,7 +254,6 @@ export default function ActionSummary() {
     {
       id: 'numberOfFailureJobs',
       label: 'Failed',
-      isSortable: true,
       minWidth: 90,
       align: 'center',
       renderCell: (row) => (
@@ -268,7 +265,6 @@ export default function ActionSummary() {
     {
       id: 'numberOfPendingJobs',
       label: 'Pending',
-      isSortable: true,
       minWidth: 90,
       align: 'center',
       renderCell: (row) => (

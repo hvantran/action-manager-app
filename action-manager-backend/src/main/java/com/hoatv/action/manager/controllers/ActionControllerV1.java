@@ -75,12 +75,7 @@ public class ActionControllerV1 {
             "name", ActionDocument.Fields.actionName,
             "status", ActionDocument.Fields.actionStatus,
             "createdAt", ActionDocument.Fields.createdAt,
-            "isFavorite", ActionDocument.Fields.isFavorite,
-            "numberOfJobs", "numberOfJobs",
-            "numberOfSuccessJobs", "numberOfSuccessJobs",
-            "numberOfFailureJobs", "numberOfFailureJobs",
-            "numberOfPendingJobs", "numberOfPendingJobs",
-            "numberOfScheduleJobs", "numberOfScheduleJobs"
+            "isFavorite", ActionDocument.Fields.isFavorite
     );
 
     private static Sort resolveActionSort(String orderBy) {
