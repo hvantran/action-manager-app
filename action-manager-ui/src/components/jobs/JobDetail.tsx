@@ -31,6 +31,7 @@ import {
   ROOT_BREADCRUMB,
 } from '../AppConstants';
 import { RestClient } from '../GenericConstants';
+import JobExecutionHistory from './JobExecutionHistory';
 
 export default function JobDetail() {
   const navigate = useNavigate();
@@ -46,9 +47,11 @@ export default function JobDetail() {
   const [isEditing, setIsEditing] = useState(false);
   const [isPausedJob, setIsPausedJob] = useState(false);
   const [processTracking, setCircleProcessOpen] = useState(false);
+  const [executionRefreshKey, setExecutionRefreshKey] = useState(0);
   const [deleteConfirmationDialogOpen, setDeleteConfirmationDialogOpen] = useState(false);
 
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
+  const executionRestClient = useMemo(() => new RestClient(() => {}), []);
 
   const [properties, setProperties] = useState<PropertyMetadata[]>([
     {
@@ -230,7 +233,10 @@ export default function JobDetail() {
       actionName: 'refresh',
       actionLabel: 'Refresh',
       actionIcon: <RefreshCw className="w-4 h-4" />,
-      onClick: loadJob,
+      onClick: () => {
+        loadJob();
+        setExecutionRefreshKey((prev) => prev + 1);
+      },
     },
     {
       actionName: 'toggleEdit',
@@ -264,7 +270,11 @@ export default function JobDetail() {
       actionName: 'replay',
       actionLabel: 'Replay Job',
       actionIcon: <RotateCcw className="w-4 h-4" />,
-      onClick: () => ActionAPI.replayJob(actionId, jobId, restClient),
+      onClick: () => {
+        ActionAPI.replayJob(actionId, jobId, restClient).then(() => {
+          setExecutionRefreshKey((prev) => prev + 1);
+        });
+      },
     },
     {
       actionName: 'dryRun',
@@ -289,6 +299,12 @@ export default function JobDetail() {
         properties={properties}
         onPropertyChange={handlePropertyChange}
         disabled={!isEditing}
+      />
+
+      <JobExecutionHistory
+        jobId={jobId}
+        restClient={executionRestClient}
+        refreshTrigger={executionRefreshKey}
       />
 
       <ConfirmationDialog

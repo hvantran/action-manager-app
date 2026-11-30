@@ -29,6 +29,7 @@ import com.hoatv.action.manager.api.JobManagerService;
 import com.hoatv.action.manager.dtos.ActionDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDetailDTO;
+import com.hoatv.action.manager.dtos.JobExecutionHistoryDTO;
 import com.hoatv.action.manager.dtos.JobOverviewDTO;
 import com.hoatv.fwk.common.exceptions.EntityNotFoundException;
 import com.hoatv.action.manager.repositories.ActionDocumentRepository;
@@ -205,6 +206,37 @@ class JobControllerV1Test {
         Mockito.doThrow(new EntityNotFoundException("Job not found")).when(jobManagerService).delete(jobId);
 
         mockMvc.perform(delete("/v1/jobs/{jobId}", jobId))
+               .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testGetJobExecutionsReturnsOkWhenSuccess() throws Exception {
+        String jobId = "job-1";
+        JobExecutionHistoryDTO execution = JobExecutionHistoryDTO.builder()
+                .hash("exec-1")
+                .jobId(jobId)
+                .executionStatus("SUCCESS")
+                .output("ok")
+                .build();
+        Page<JobExecutionHistoryDTO> page = new PageImpl<>(List.of(execution));
+        Mockito.when(jobManagerService.getJobExecutions(Mockito.eq(jobId), Mockito.any())).thenReturn(page);
+
+        mockMvc.perform(get("/v1/jobs/{jobId}/executions", jobId)
+                            .param("pageIndex", "0")
+                            .param("pageSize", "10"))
+               .andExpect(status().isOk())
+               .andExpect(jsonPath("$.content[0].hash").value("exec-1"))
+               .andExpect(jsonPath("$.content[0].executionStatus").value("SUCCESS"))
+               .andExpect(jsonPath("$.content[0].output").value("ok"));
+    }
+
+    @Test
+    void testGetJobExecutionsReturnsNotFoundWhenJobDoesNotExist() throws Exception {
+        String jobId = "missing-job";
+        Mockito.when(jobManagerService.getJobExecutions(Mockito.eq(jobId), Mockito.any()))
+               .thenThrow(new EntityNotFoundException("Job not found"));
+
+        mockMvc.perform(get("/v1/jobs/{jobId}/executions", jobId))
                .andExpect(status().isNotFound());
     }
 }

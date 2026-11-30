@@ -1,9 +1,11 @@
 package com.hoatv.action.manager.document.transformers;
 
 import com.hoatv.action.manager.collections.JobDocument;
+import com.hoatv.action.manager.collections.JobExecutionHistoryDocument;
 import com.hoatv.action.manager.collections.JobResultDocument;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDetailDTO;
+import com.hoatv.action.manager.dtos.JobExecutionHistoryDTO;
 import com.hoatv.action.manager.dtos.JobOverviewDTO;
 import com.hoatv.fwk.common.ultilities.DateTimeUtils;
 import org.apache.commons.lang3.time.DurationFormatUtils;
@@ -122,5 +124,32 @@ public final class JobTransformer {
                     .actionHash(jobDocument.getActionId())
                     .build();
         });
+    }
+
+    public static JobExecutionHistoryDTO toJobExecutionHistoryDTO(JobExecutionHistoryDocument document) {
+        String state = Objects.isNull(document.getJobState()) ? "" : document.getJobState().name();
+        String executionStatus = Objects.isNull(document.getJobExecutionStatus())
+                ? ""
+                : document.getJobExecutionStatus().name();
+        long elapsedTimeMs = document.getElapsedTime();
+        String elapsedTime = elapsedTimeMs <= 0
+                ? ""
+                : DurationFormatUtils.formatDuration(elapsedTimeMs, "HH:mm:ss.S");
+
+        return JobExecutionHistoryDTO.builder()
+                .hash(document.getHash())
+                .jobId(document.getJobId())
+                .actionId(document.getActionId())
+                .state(state)
+                .executionStatus(executionStatus)
+                .output(document.getOutput())
+                .failureNotes(document.getFailureNotes())
+                .startedAt(document.getStartedAt())
+                .endedAt(document.getEndedAt())
+                .elapsedTime(elapsedTime)
+                .elapsedTimeMs(elapsedTimeMs)
+                .createdAt(document.getCreatedAt())
+                .updatedAt(document.getUpdatedAt())
+                .build();
     }
 }
