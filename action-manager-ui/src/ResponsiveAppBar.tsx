@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AppSwitcher, AppSwitcherItem, AppTopBar, Button, SearchBar } from '@hvantran/ui-component-library';
-import { User, Bell, LogOut } from 'lucide-react';
+import { User, Bell, LogOut, BarChart3 } from 'lucide-react';
 import { useFailureStatistics } from './hooks/useFailureStatistics';
 import { useUserInfo } from './hooks/useUserInfo';
 
@@ -191,6 +191,15 @@ export default function PrimarySearchAppBar({
         }
         actionsSlot={
           <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Statistics Dashboard"
+              aria-label="Statistics Dashboard"
+              onClick={() => navigate('/statistics')}
+              icon={<BarChart3 className="w-5 h-5" />}
+              className="p-2 gap-0 rounded-btn text-secondary-500 hover:text-secondary-900 dark:text-secondary-400 dark:hover:text-white hover:bg-secondary-100 dark:hover:bg-secondary-800 transition-colors"
+            />
             {notificationsButton}
             {appSwitcher}
           </div>
