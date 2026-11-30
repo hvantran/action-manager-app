@@ -35,8 +35,15 @@ public interface ActionDocumentRepository extends MongoRepository<ActionDocument
            "] }")
     Page<ActionDocument> searchByNameOrDescription(String searchText, Pageable pageable);
 
+    @Query("{ $or: [ " +
+           "  { 'actionName': { $regex: ?0, $options: 'i' } }, " +
+           "  { 'actionDescription': { $regex: ?0, $options: 'i' } } " +
+           "] }")
+    List<ActionDocument> searchByNameOrDescription(String searchText);
+
     List<ActionDocument> findByHashIn(Set<String> actionIds);
 
     List<ActionDocument> findByActionStatus(ActionStatus actionStatus);
+    List<ActionDocument> findByActionStatusIn(Collection<ActionStatus> actionStatuses);
     Page<ActionDocument> findByActionStatusIn(Collection<ActionStatus> actionStatuses, Pageable pageable);
 }

@@ -62,7 +62,7 @@ export default function ActionSummary() {
     parseInt(LocalStorageService.getOrDefault(pageSizeStorageKey, 12), 10)
   );
   const [orderBy, setOrderBy] = useState(
-    LocalStorageService.getOrDefault(orderByStorageKey, '-name')
+    LocalStorageService.getOrDefault(orderByStorageKey, 'status')
   );
   const [refreshTrigger, setRefreshTrigger] = useState(0);
 
