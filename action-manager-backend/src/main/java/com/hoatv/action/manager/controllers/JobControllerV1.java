@@ -4,10 +4,12 @@ package com.hoatv.action.manager.controllers;
 import com.hoatv.action.manager.api.ActionManagerService;
 import com.hoatv.action.manager.api.JobManagerService;
 import com.hoatv.action.manager.collections.JobDocument;
+import com.hoatv.action.manager.collections.JobExecutionHistoryDocument;
 import com.hoatv.action.manager.collections.JobExecutionStatus;
 import com.hoatv.action.manager.dtos.ActionDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDetailDTO;
+import com.hoatv.action.manager.dtos.JobExecutionHistoryDTO;
 import com.hoatv.action.manager.dtos.JobOverviewDTO;
 import com.hoatv.action.manager.dtos.PageResponseDTO;
 import com.hoatv.springboot.common.validation.ValueOfEnum;
@@ -68,6 +70,18 @@ public class JobControllerV1 {
     public ResponseEntity<Object> getJobById(@PathVariable("jobId") String jobId) {
         JobDetailDTO jobDetailDTO = jobManagerService.getJobDetails(jobId);
         return ResponseEntity.ok(jobDetailDTO);
+    }
+
+    @GetMapping(path = "/{jobId}/executions", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasAnyRole('ACTION_VIEWER', 'ACTION_MANAGER', 'ADMIN')")
+    public ResponseEntity<Object> getJobExecutions(
+            @PathVariable("jobId") String jobId,
+            @RequestParam(value = "pageIndex", defaultValue = "0") @Min(0) int pageIndex,
+            @RequestParam(value = "pageSize", defaultValue = "10") @Min(1) int pageSize) {
+        Sort defaultSorting = Sort.by(Sort.Order.desc(JobExecutionHistoryDocument.Fields.startedAt));
+        PageRequest pageRequest = PageRequest.of(pageIndex, pageSize, defaultSorting);
+        Page<JobExecutionHistoryDTO> executions = jobManagerService.getJobExecutions(jobId, pageRequest);
+        return ResponseEntity.ok(new PageResponseDTO<>(executions));
     }
 
     @PostMapping(path = "/validations", consumes = MediaType.APPLICATION_JSON_VALUE)

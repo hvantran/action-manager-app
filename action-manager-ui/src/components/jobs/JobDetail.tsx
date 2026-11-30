@@ -1,11 +1,15 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  JobDetailTemplate,
+  PageHeader,
+  Tabs,
+  Card,
+  DynamicForm,
   ConfirmationDialog,
   PropertyMetadata,
   PropType,
   GenericActionMetadata,
+  TabItem,
 } from '@hvantran/ui-component-library';
 import {
   Edit2,
@@ -16,7 +20,8 @@ import {
   Pause,
   RotateCcw,
   Wrench,
-  ExternalLink,
+  Settings,
+  Clock,
 } from 'lucide-react';
 import {
   JobAPI,
@@ -31,6 +36,7 @@ import {
   ROOT_BREADCRUMB,
 } from '../AppConstants';
 import { RestClient } from '../GenericConstants';
+import JobExecutionHistory from './JobExecutionHistory';
 
 export default function JobDetail() {
   const navigate = useNavigate();
@@ -45,10 +51,13 @@ export default function JobDetail() {
   const jobName = useRef('');
   const [isEditing, setIsEditing] = useState(false);
   const [isPausedJob, setIsPausedJob] = useState(false);
+  const [activeTab, setActiveTab] = useState('configurations');
   const [processTracking, setCircleProcessOpen] = useState(false);
+  const [executionRefreshKey, setExecutionRefreshKey] = useState(0);
   const [deleteConfirmationDialogOpen, setDeleteConfirmationDialogOpen] = useState(false);
 
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
+  const executionRestClient = useMemo(() => new RestClient(() => {}), []);
 
   const [properties, setProperties] = useState<PropertyMetadata[]>([
     {
@@ -230,7 +239,10 @@ export default function JobDetail() {
       actionName: 'refresh',
       actionLabel: 'Refresh',
       actionIcon: <RefreshCw className="w-4 h-4" />,
-      onClick: loadJob,
+      onClick: () => {
+        loadJob();
+        setExecutionRefreshKey((prev) => prev + 1);
+      },
     },
     {
       actionName: 'toggleEdit',
@@ -264,7 +276,11 @@ export default function JobDetail() {
       actionName: 'replay',
       actionLabel: 'Replay Job',
       actionIcon: <RotateCcw className="w-4 h-4" />,
-      onClick: () => ActionAPI.replayJob(actionId, jobId, restClient),
+      onClick: () => {
+        ActionAPI.replayJob(actionId, jobId, restClient).then(() => {
+          setExecutionRefreshKey((prev) => prev + 1);
+        });
+      },
     },
     {
       actionName: 'dryRun',
@@ -280,16 +296,53 @@ export default function JobDetail() {
     }
   );
 
+  const tabs: TabItem[] = [
+    {
+      id: 'configurations',
+      label: 'Configurations',
+      icon: <Settings className="w-4 h-4" />,
+    },
+    {
+      id: 'execution-history',
+      label: 'Execution History',
+      icon: <Clock className="w-4 h-4" />,
+    },
+  ];
+
   return (
-    <>
-      <JobDetailTemplate
-        pageTitle={`Job: ${jobName.current || jobId}`}
+    <div
+      role="main"
+      className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6 font-sans"
+    >
+      <PageHeader
+        title={`Job: ${jobName.current || jobId}`}
         breadcrumbs={breadcrumbs}
-        headerActions={headerActions}
-        properties={properties}
-        onPropertyChange={handlePropertyChange}
-        disabled={!isEditing}
+        actions={headerActions}
       />
+
+      <Tabs
+        tabs={tabs}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+        className="mb-6"
+      />
+
+      {activeTab === 'configurations' ? (
+        <Card variant="outlined" className="p-6">
+          <DynamicForm
+            properties={properties}
+            onChange={handlePropertyChange}
+            disabled={!isEditing}
+          />
+        </Card>
+      ) : (
+        <JobExecutionHistory
+          jobId={jobId}
+          restClient={executionRestClient}
+          refreshTrigger={executionRefreshKey}
+          embedded={true}
+        />
+      )}
 
       <ConfirmationDialog
         open={deleteConfirmationDialogOpen}
@@ -309,6 +362,6 @@ export default function JobDetail() {
           setDeleteConfirmationDialogOpen(false);
         }}
       />
-    </>
+    </div>
   );
 }

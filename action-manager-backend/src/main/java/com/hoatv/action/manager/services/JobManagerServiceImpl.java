@@ -10,6 +10,7 @@ import com.hoatv.action.manager.document.transformers.JobTransformer;
 import com.hoatv.action.manager.dtos.*;
 import com.hoatv.fwk.common.exceptions.EntityNotFoundException;
 import com.hoatv.action.manager.repositories.JobDocumentRepository;
+import com.hoatv.action.manager.repositories.JobExecutionHistoryRepository;
 import com.hoatv.action.manager.repositories.JobExecutionResultDocumentRepository;
 import com.hoatv.fwk.common.exceptions.AppException;
 import com.hoatv.fwk.common.services.CheckedSupplier;
@@ -73,6 +74,8 @@ public class JobManagerServiceImpl implements JobManagerService {
 
     private final JobExecutionResultDocumentRepository jobResultDocumentRepository;
 
+    private final JobExecutionHistoryRepository jobExecutionHistoryRepository;
+
     private final MetricService metricService;
 
     private final JobManagerStatistics jobManagerStatistics;
@@ -98,12 +101,14 @@ public class JobManagerServiceImpl implements JobManagerService {
                                  JobDocumentRepository jobDocumentRepository,
                                  JobManagerStatistics jobManagerStatistics,
                                  JobExecutionResultDocumentRepository jobResultDocumentRepository,
+                                 JobExecutionHistoryRepository jobExecutionHistoryRepository,
                                  MongoTemplate mongoTemplate,
                                  KafkaConsumerStatusService kafkaConsumerStatusService,
                                  OutboundJobAuthBinder outboundJobAuthBinder) {
         this.scriptEngineService = scriptEngineService;
         this.jobDocumentRepository = jobDocumentRepository;
         this.jobResultDocumentRepository = jobResultDocumentRepository;
+        this.jobExecutionHistoryRepository = jobExecutionHistoryRepository;
         this.jobManagerStatistics = jobManagerStatistics;
         this.mongoTemplate = mongoTemplate;
         this.kafkaConsumerStatusService = kafkaConsumerStatusService;
@@ -304,7 +309,10 @@ public class JobManagerServiceImpl implements JobManagerService {
         }
         jobDocumentRepository.delete(jobDocument);
         JobResultDocument jobResultDocument = jobResultDocumentRepository.findByJobId(jobId);
-        jobResultDocumentRepository.delete(jobResultDocument);
+        if (Objects.nonNull(jobResultDocument)) {
+            jobResultDocumentRepository.delete(jobResultDocument);
+        }
+        jobExecutionHistoryRepository.deleteByJobId(jobId);
         LOGGER.info("Deleted the job results for {} job ", jobName);
     }
 
@@ -326,6 +334,7 @@ public class JobManagerServiceImpl implements JobManagerService {
         jobDocumentRepository.deleteByActionId(actionId);
         LOGGER.info("Deleted the job documents belong to action {}", actionId);
         jobResultDocumentRepository.deleteByActionId(actionId);
+        jobExecutionHistoryRepository.deleteByActionId(actionId);
     }
 
     @Override
@@ -378,6 +387,14 @@ public class JobManagerServiceImpl implements JobManagerService {
     public JobDetailDTO getJobDetails(String hash) {
         JobDocument jobDocument = getJobDocument(hash);
         return JobTransformer.jobDetailDTO(jobDocument);
+    }
+
+    @Override
+    @LoggingMonitor(description = "Get job execution history for job: {argument0}")
+    public Page<JobExecutionHistoryDTO> getJobExecutions(String jobId, PageRequest pageRequest) {
+        getJobDocument(jobId);
+        return jobExecutionHistoryRepository.findByJobId(jobId, pageRequest)
+                .map(JobTransformer::toJobExecutionHistoryDTO);
     }
 
     @Override
@@ -514,6 +531,17 @@ public class JobManagerServiceImpl implements JobManagerService {
                 JobExecutionStatus prevJobStatus = jobResultDocument.getJobExecutionStatus();
                 JobExecutionStatus nextJobStatus = JobExecutionStatus.FAILURE;
                 String jobException = null;
+                String jobOutput = null;
+
+                JobExecutionHistoryDocument historyDocument = JobExecutionHistoryDocument.builder()
+                        .jobId(immutableJob.getHash())
+                        .actionId(jobResultDocument.getActionId())
+                        .jobState(JobState.INITIAL)
+                        .jobExecutionStatus(JobExecutionStatus.PROCESSING)
+                        .startedAt(currentEpochTimeInMillisecond)
+                        .createdAt(currentEpochTimeInMillisecond)
+                        .updatedAt(currentEpochTimeInMillisecond)
+                        .build();
 
                 try {
                     if (jobResultDocument.getStartedAt() == 0) {
@@ -522,9 +550,11 @@ public class JobManagerServiceImpl implements JobManagerService {
                     jobResultDocument.setUpdatedAt(currentEpochTimeInMillisecond);
                     jobResultDocument.setJobExecutionStatus(JobExecutionStatus.PROCESSING);
                     jobResultDocumentRepository.save(jobResultDocument);
+                    jobExecutionHistoryRepository.save(historyDocument);
 
                     ImmutableJobResult jobResult = process(immutableJob, immutableAction);
                     processOutputTargets(immutableJob, jobName, jobResult);
+                    jobOutput = formatJobOutput(jobResult);
 
                     nextJobStatus = StringUtils.isNotEmpty(jobResult.getException()) ?
                             JobExecutionStatus.FAILURE : JobExecutionStatus.SUCCESS;
@@ -535,6 +565,7 @@ public class JobManagerServiceImpl implements JobManagerService {
                     jobException = exception.getMessage();
                 } finally {
                     updateJobResultDocument(jobResultDocument, nextJobStatus, currentEpochTimeInMillisecond, jobException);
+                    updateJobExecutionHistoryDocument(historyDocument, nextJobStatus, currentEpochTimeInMillisecond, jobOutput, jobException);
                     processJobResultCallback(onJobStatusChange, prevJobStatus, nextJobStatus);
                 }
             } finally {
@@ -606,6 +637,38 @@ public class JobManagerServiceImpl implements JobManagerService {
         jobResultDocument.setElapsedTime(endedAt - startedAt);
         jobResultDocument.setFailureNotes(jobResult);
         jobResultDocumentRepository.save(jobResultDocument);
+    }
+
+    private void updateJobExecutionHistoryDocument(JobExecutionHistoryDocument historyDocument,
+                                                   JobExecutionStatus nextJobStatus,
+                                                   long startedAt,
+                                                   String jobOutput,
+                                                   String jobException) {
+        long endedAt = DateTimeUtils.getCurrentEpochTimeInMillisecond();
+        historyDocument.setJobState(JobState.COMPLETED);
+        historyDocument.setJobExecutionStatus(nextJobStatus);
+        historyDocument.setEndedAt(endedAt);
+        historyDocument.setElapsedTime(endedAt - startedAt);
+        historyDocument.setOutput(jobOutput);
+        historyDocument.setFailureNotes(jobException);
+        historyDocument.setUpdatedAt(endedAt);
+        jobExecutionHistoryRepository.save(historyDocument);
+    }
+
+    private String formatJobOutput(ImmutableJobResult jobResult) {
+        if (Objects.isNull(jobResult) || Objects.isNull(jobResult.getData())) {
+            return null;
+        }
+        Object data = jobResult.getData();
+        if (data instanceof String text) {
+            return text;
+        }
+        try {
+            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(data);
+        } catch (Exception exception) {
+            LOGGER.debug("Failed to serialize job output as JSON, falling back to String.valueOf", exception);
+            return String.valueOf(data);
+        }
     }
 
     private void processOutputTargets(ImmutableJob immutableJob, String jobName, ImmutableJobResult jobResult) {

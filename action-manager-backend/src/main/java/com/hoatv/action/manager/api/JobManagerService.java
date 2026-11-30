@@ -5,6 +5,7 @@ import com.hoatv.action.manager.collections.JobExecutionStatus;
 import com.hoatv.action.manager.collections.JobResultDocument;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDetailDTO;
+import com.hoatv.action.manager.dtos.JobExecutionHistoryDTO;
 import com.hoatv.action.manager.dtos.JobOverviewDTO;
 import com.hoatv.action.manager.repositories.JobDocumentRepository;
 import com.hoatv.action.manager.services.ActionExecutionContext;
@@ -29,6 +30,8 @@ public interface JobManagerService {
     JobDocument getJobDocument(String hash);
 
     JobDetailDTO getJobDetails(String hash);
+
+    Page<JobExecutionHistoryDTO> getJobExecutions(String jobId, PageRequest pageRequest);
     List<JobDocumentRepository.JobIdImmutable> getJobIdsByAction(String actionId);
 
     Page<JobOverviewDTO> getOverviewJobs(PageRequest pageRequest);

@@ -242,6 +242,22 @@ export interface JobDetailMetadata {
   templates: string;
 }
 
+export interface JobExecutionHistory {
+  hash: string;
+  jobId: string;
+  actionId?: string;
+  state: string;
+  executionStatus: string;
+  output?: string;
+  failureNotes?: string;
+  startedAt: number;
+  endedAt: number;
+  elapsedTime?: string;
+  elapsedTimeMs?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
 export interface NotificationAction {
   type: 'call';
   params: {
@@ -989,6 +1005,28 @@ export class JobAPI {
       } as SnackbarMessage;
     });
   }
+
+  static loadExecutionsAsync = async (
+    jobId: string,
+    pageIndex: number,
+    pageSize: number,
+    restClient: RestClient,
+    successCallback: (data: PagingResult) => void
+  ) => {
+    const requestOptions = {
+      method: 'GET',
+      headers: {
+        Accept: 'application/json',
+      },
+    };
+
+    const targetURL = `${JOB_MANAGER_API_URL}/${encodeURIComponent(jobId)}/executions?pageIndex=${encodeURIComponent(pageIndex)}&pageSize=${encodeURIComponent(pageSize)}`;
+    await restClient.sendRequest(requestOptions, targetURL, async (response) => {
+      const responseJSON = (await response.json()) as PagingResult;
+      successCallback(responseJSON);
+      return undefined;
+    });
+  };
 }
 
 export class KafkaNotifierAPI {
