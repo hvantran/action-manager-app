@@ -80,13 +80,13 @@ class ActionServiceSearchTest {
     @DisplayName("Should call repository with correct search parameters")
     void should_callRepository_when_searchInvoked() {
         String searchTerm = "deploy";
-        when(actionDocumentRepository.searchByNameOrDescription(eq(searchTerm), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(eq(searchTerm), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.emptyList()));
 
         actionManagerService.search(searchTerm, defaultPageable);
 
         verify(actionDocumentRepository, times(1))
-                .searchByNameOrDescription(eq(searchTerm), eq(defaultPageable));
+                .searchByNameOrDescriptionSorted(eq(searchTerm), eq(defaultPageable));
     }
 
     @Test
@@ -98,7 +98,7 @@ class ActionServiceSearchTest {
                 "Deploy to production",
                 true
         );
-        when(actionDocumentRepository.searchByNameOrDescription(anyString(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(List.of(document)));
         ActionStatistics stats = ActionStatistics.builder()
                 .numberOfJobs(new AtomicLong(12))
@@ -130,7 +130,7 @@ class ActionServiceSearchTest {
         Pageable pageable = PageRequest.of(2, 10, Sort.by(Sort.Order.desc("createdAt")));
         PageImpl<ActionDocument> documentPage = new PageImpl<>(documents, pageable, 50);
         
-        when(actionDocumentRepository.searchByNameOrDescription(anyString(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(anyString(), any(Pageable.class)))
                 .thenReturn(documentPage);
         ActionStatistics stats = ActionStatistics.builder()
                 .numberOfJobs(new AtomicLong(5))
@@ -159,7 +159,7 @@ class ActionServiceSearchTest {
     @Test
     @DisplayName("Should handle empty database")
     void should_returnEmptyPage_when_databaseEmpty() {
-        when(actionDocumentRepository.searchByNameOrDescription(anyString(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.emptyList()));
 
         Page<ActionOverviewDTO> result = actionManagerService.search("anything", defaultPageable);
@@ -175,52 +175,52 @@ class ActionServiceSearchTest {
     @Test
     @DisplayName("Should handle null search term gracefully")
     void should_handleNull_when_searchTermNull() {
-        when(actionDocumentRepository.searchByNameOrDescription(isNull(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(isNull(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.emptyList()));
 
         Page<ActionOverviewDTO> result = actionManagerService.search(null, defaultPageable);
 
         assertNotNull(result);
         assertTrue(result.isEmpty());
-        verify(actionDocumentRepository).searchByNameOrDescription(isNull(), eq(defaultPageable));
+        verify(actionDocumentRepository).searchByNameOrDescriptionSorted(isNull(), eq(defaultPageable));
     }
 
     @Test
     @DisplayName("Should handle empty string search term")
     void should_handleEmptyString_when_searchTermEmpty() {
-        when(actionDocumentRepository.searchByNameOrDescription(eq(""), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(eq(""), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.emptyList()));
 
         Page<ActionOverviewDTO> result = actionManagerService.search("", defaultPageable);
 
         assertNotNull(result);
-        verify(actionDocumentRepository).searchByNameOrDescription(eq(""), eq(defaultPageable));
+        verify(actionDocumentRepository).searchByNameOrDescriptionSorted(eq(""), eq(defaultPageable));
     }
 
     @Test
     @DisplayName("Should handle very long search term")
     void should_handleLongSearchTerm_when_exceeds1000Chars() {
         String longSearchTerm = "a".repeat(1500);
-        when(actionDocumentRepository.searchByNameOrDescription(eq(longSearchTerm), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(eq(longSearchTerm), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.emptyList()));
 
         Page<ActionOverviewDTO> result = actionManagerService.search(longSearchTerm, defaultPageable);
 
         assertNotNull(result);
-        verify(actionDocumentRepository).searchByNameOrDescription(eq(longSearchTerm), eq(defaultPageable));
+        verify(actionDocumentRepository).searchByNameOrDescriptionSorted(eq(longSearchTerm), eq(defaultPageable));
     }
 
     @Test
     @DisplayName("Should handle special characters in search")
     void should_handleSpecialCharacters_when_searchContainsSpecialChars() {
         String specialSearch = "v1.2.3 (beta)";
-        when(actionDocumentRepository.searchByNameOrDescription(eq(specialSearch), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(eq(specialSearch), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(Collections.emptyList()));
 
         Page<ActionOverviewDTO> result = actionManagerService.search(specialSearch, defaultPageable);
 
         assertNotNull(result);
-        verify(actionDocumentRepository).searchByNameOrDescription(eq(specialSearch), eq(defaultPageable));
+        verify(actionDocumentRepository).searchByNameOrDescriptionSorted(eq(specialSearch), eq(defaultPageable));
     }
 
     // ==================================================
@@ -231,7 +231,7 @@ class ActionServiceSearchTest {
     @DisplayName("Should identify first page correctly")
     void should_identifyFirstPage_when_pageIndexZero() {
         List<ActionDocument> documents = createMultipleDocuments(10);
-        when(actionDocumentRepository.searchByNameOrDescription(anyString(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(documents, PageRequest.of(0, 10), 50));
         ActionStatistics stats = ActionStatistics.builder()
                 .numberOfJobs(new AtomicLong(5))
@@ -252,7 +252,7 @@ class ActionServiceSearchTest {
     @DisplayName("Should identify last page correctly")
     void should_identifyLastPage_when_finalPage() {
         List<ActionDocument> documents = createMultipleDocuments(5);
-        when(actionDocumentRepository.searchByNameOrDescription(anyString(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(documents, PageRequest.of(4, 10), 45));
         ActionStatistics stats = ActionStatistics.builder()
                 .numberOfJobs(new AtomicLong(3))
@@ -273,7 +273,7 @@ class ActionServiceSearchTest {
     @DisplayName("Should handle single page result")
     void should_handleSinglePage_when_allResultsFitOnePage() {
         List<ActionDocument> documents = createMultipleDocuments(5);
-        when(actionDocumentRepository.searchByNameOrDescription(anyString(), any(Pageable.class)))
+        when(actionDocumentRepository.searchByNameOrDescriptionSorted(anyString(), any(Pageable.class)))
                 .thenReturn(new PageImpl<>(documents, PageRequest.of(0, 20), 5));
         ActionStatistics stats = ActionStatistics.builder()
                 .numberOfJobs(new AtomicLong(2))

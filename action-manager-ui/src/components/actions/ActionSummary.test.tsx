@@ -82,10 +82,35 @@ describe('ActionSummary', () => {
       expect(ActionAPI.loadActionSummarysAsync).toHaveBeenLastCalledWith(
         0,
         12,
-        '-name',
+        'status',
         expect.anything(),
         expect.any(Function),
         'PAUSED'
+      );
+    });
+  });
+
+  it('orders by column when clicking sortable column headers in List view', async () => {
+    render(
+      <MemoryRouter>
+        <ActionSummary />
+      </MemoryRouter>
+    );
+
+    await screen.findAllByText('Lazada Price Poller');
+
+    fireEvent.click(screen.getByRole('radio', { name: /List/i }));
+    const nameHeader = await screen.findByText('Name');
+    fireEvent.click(nameHeader);
+
+    await waitFor(() => {
+      expect(ActionAPI.loadActionSummarysAsync).toHaveBeenLastCalledWith(
+        0,
+        12,
+        'name',
+        expect.anything(),
+        expect.any(Function),
+        undefined
       );
     });
   });

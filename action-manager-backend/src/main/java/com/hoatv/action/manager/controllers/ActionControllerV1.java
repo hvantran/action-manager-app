@@ -71,16 +71,48 @@ public class ActionControllerV1 {
         return ResponseEntity.ok(Map.of("actionId", actionId));
     }
 
+    private static final Map<String, String> ACTION_SORT_FIELDS = Map.of(
+            "name", ActionDocument.Fields.actionName,
+            "status", ActionDocument.Fields.actionStatus,
+            "createdAt", ActionDocument.Fields.createdAt,
+            "isFavorite", ActionDocument.Fields.isFavorite
+    );
+
+    private static Sort resolveActionSort(String orderBy) {
+        Sort defaultSort = Sort.by(
+                Sort.Order.asc(ActionDocument.Fields.actionStatus),
+                Sort.Order.desc(ActionDocument.Fields.isFavorite),
+                Sort.Order.desc(ActionDocument.Fields.createdAt)
+        );
+        if (orderBy == null || orderBy.isBlank()) {
+            return defaultSort;
+        }
+        boolean descending = orderBy.startsWith("-");
+        String rawField = descending ? orderBy.substring(1) : orderBy;
+        String targetField = ACTION_SORT_FIELDS.get(rawField);
+        if (targetField == null) {
+            return defaultSort;
+        }
+        Sort.Order primary = descending ? Sort.Order.desc(targetField) : Sort.Order.asc(targetField);
+        if (ActionDocument.Fields.actionStatus.equals(targetField)) {
+            return Sort.by(
+                    primary,
+                    Sort.Order.desc(ActionDocument.Fields.isFavorite),
+                    Sort.Order.desc(ActionDocument.Fields.createdAt)
+            );
+        }
+        return Sort.by(primary);
+    }
+
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize("hasAnyRole('ACTION_VIEWER', 'ACTION_MANAGER', 'ADMIN')")
     public ResponseEntity<Object> getActions(
             @RequestParam("pageIndex") @Min(0) int pageIndex,
             @RequestParam("pageSize") @Min(0) int pageSize,
+            @RequestParam(value = "orderBy", required = false) String orderBy,
             @RequestParam(value = "status", required = false) String status) {
 
-        Sort defaultSorting = Sort.by(Sort.Order.desc(
-                ActionDocument.Fields.isFavorite), Sort.Order.desc(ActionDocument.Fields.createdAt)
-        );
+        Sort sorting = resolveActionSort(orderBy);
         
         List<ActionStatus> statuses;
         if (status != null && !status.isEmpty()) {
@@ -109,19 +141,20 @@ public class ActionControllerV1 {
         }
         
         Page<ActionOverviewDTO> actionResults =
-                actionManagerService.getActions(statuses, PageRequest.of(pageIndex, pageSize, defaultSorting));
+                actionManagerService.getActions(statuses, PageRequest.of(pageIndex, pageSize, sorting));
         return ResponseEntity.ok(new PageResponseDTO<>(actionResults));
     }
 
     @GetMapping(value = "/trash", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Object> getActionInTrash(
             @RequestParam("pageIndex") @Min(0) int pageIndex,
-            @RequestParam("pageSize") @Min(0) int pageSize) {
+            @RequestParam("pageSize") @Min(0) int pageSize,
+            @RequestParam(value = "orderBy", required = false) String orderBy) {
 
-        Sort defaultSorting = Sort.by(Sort.Order.desc(ActionDocument.Fields.createdAt));
+        Sort sorting = resolveActionSort(orderBy);
         List<ActionStatus> statuses = List.of(ActionStatus.ARCHIVED);
         Page<ActionOverviewDTO> actionResults =
-                actionManagerService.getActions(statuses, PageRequest.of(pageIndex, pageSize, defaultSorting));
+                actionManagerService.getActions(statuses, PageRequest.of(pageIndex, pageSize, sorting));
         return ResponseEntity.ok(new PageResponseDTO<>(actionResults));
     }
 
@@ -189,14 +222,12 @@ public class ActionControllerV1 {
             @Parameter(description = "Zero-based page index")
             @RequestParam("pageIndex") @Min(0) int pageIndex,
             @Parameter(description = "Page size")
-            @RequestParam("pageSize") @Min(0) int pageSize) {
+            @RequestParam("pageSize") @Min(0) int pageSize,
+            @RequestParam(value = "orderBy", required = false) String orderBy) {
 
-        Sort defaultSorting = Sort.by(
-                Sort.Order.desc(ActionDocument.Fields.isFavorite), 
-                Sort.Order.desc(ActionDocument.Fields.createdAt)
-        );
+        Sort sorting = resolveActionSort(orderBy);
         Page<ActionOverviewDTO> actionResults =
-                actionManagerService.search(search, PageRequest.of(pageIndex, pageSize, defaultSorting));
+                actionManagerService.search(search, PageRequest.of(pageIndex, pageSize, sorting));
         return ResponseEntity.ok(new PageResponseDTO<>(actionResults));
     }
 

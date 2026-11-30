@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Set;
 
 @Repository
-public interface ActionDocumentRepository extends MongoRepository<ActionDocument, String> {
+public interface ActionDocumentRepository extends MongoRepository<ActionDocument, String>, ActionDocumentRepositoryCustom {
 
     @Query("{actionName: {$regex : ?0, $options: 'i'}}")
     List<ActionDocument> findActionByName(String actionName);

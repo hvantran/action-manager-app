@@ -27,6 +27,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.mongodb.MongoDatabaseFactory;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
@@ -145,6 +146,39 @@ class ActionControllerV1Test {
                             .param("pageIndex", "0")
                             .param("pageSize", "10"))
                .andExpect(status().isInternalServerError());
+    }
+
+    @WithMockUser(roles = "ADMIN")
+    @Test
+    void testGetActionsDefaultSortByStatus () throws Exception {
+        Mockito.when(actionManagerService.getActions(anyList(), any()))
+               .thenReturn(new PageImpl<>(List.of(new ActionOverviewDTO())));
+        mockMvc.perform(get("/v1/actions")
+                            .param("pageIndex", "0")
+                            .param("pageSize", "10"))
+               .andExpect(status().isOk());
+
+        PageRequest expected = PageRequest.of(0, 10, Sort.by(
+                Sort.Order.asc("actionStatus"),
+                Sort.Order.desc("isFavorite"),
+                Sort.Order.desc("createdAt")
+        ));
+        Mockito.verify(actionManagerService).getActions(anyList(), eq(expected));
+    }
+
+    @WithMockUser(roles = "ADMIN")
+    @Test
+    void testGetActionsWithOrderByColumn () throws Exception {
+        Mockito.when(actionManagerService.getActions(anyList(), any()))
+               .thenReturn(new PageImpl<>(List.of(new ActionOverviewDTO())));
+        mockMvc.perform(get("/v1/actions")
+                            .param("pageIndex", "0")
+                            .param("pageSize", "10")
+                            .param("orderBy", "-createdAt"))
+               .andExpect(status().isOk());
+
+        PageRequest expected = PageRequest.of(0, 10, Sort.by(Sort.Order.desc("createdAt")));
+        Mockito.verify(actionManagerService).getActions(anyList(), eq(expected));
     }
 
     // --- GET /v1/actions/trash ---

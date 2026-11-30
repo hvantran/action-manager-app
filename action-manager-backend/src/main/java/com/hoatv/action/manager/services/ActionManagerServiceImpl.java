@@ -148,7 +148,7 @@ public class ActionManagerServiceImpl implements ActionManagerService {
     @Override
     @LoggingMonitor(description = "Search actions with {argument0}")
     public Page<ActionOverviewDTO> search(String search, Pageable pageable) {
-        Page<ActionDocument> actionDocuments = actionDocumentRepository.searchByNameOrDescription(search, pageable);
+        Page<ActionDocument> actionDocuments = actionDocumentRepository.searchByNameOrDescriptionSorted(search, pageable);
         return getActionOverviewDTOs(actionDocuments);
     }
 
@@ -156,7 +156,7 @@ public class ActionManagerServiceImpl implements ActionManagerService {
     @LoggingMonitor(description = "Get action by statuses: {argument0}, page info: ${argument1}")
     public Page<ActionOverviewDTO> getActions(List<ActionStatus> filterStatuses, Pageable pageable) {
         LOGGER.info("Get actions from statuses: {}", filterStatuses);
-        Page<ActionDocument> actionDocuments = actionDocumentRepository.findByActionStatusIn(filterStatuses, pageable);
+        Page<ActionDocument> actionDocuments = actionDocumentRepository.findByActionStatusInSorted(filterStatuses, pageable);
         return getActionOverviewDTOs(actionDocuments);
     }
 
@@ -527,28 +527,30 @@ public class ActionManagerServiceImpl implements ActionManagerService {
     }
 
     private Page<ActionOverviewDTO> getActionOverviewDTOs(Page<ActionDocument> actionDocuments) {
-        return actionDocuments.map(actionDocument -> {
-            String actionId = actionDocument.getHash();
-            ActionStatistics actionStatistics = actionManagerStatistics.getActionStats(actionId);
-            long numberOfJobs = actionStatistics.getNumberOfJobs().get();
-            long numberOfFailureJobs = actionStatistics.getNumberOfFailureJobs().get();
-            long numberOfSuccessJobs = actionStatistics.getNumberOfSuccessJobs().get();
-            long numberOfScheduleJobs = actionStatistics.getNumberOfScheduleJobs().get();
-            long numberOfPendingJobs = actionStatistics.getNumberOfPendingJobs().get();
+        return actionDocuments.map(this::toActionOverviewDTO);
+    }
 
-            return ActionOverviewDTO.builder()
-                    .name(actionDocument.getActionName())
-                    .hash(actionId)
-                    .actionStatus(actionDocument.getActionStatus().name())
-                    .numberOfScheduleJobs(numberOfScheduleJobs)
-                    .numberOfFailureJobs(numberOfFailureJobs)
-                    .numberOfSuccessJobs(numberOfSuccessJobs)
-                    .numberOfPendingJobs(numberOfPendingJobs)
-                    .numberOfJobs(numberOfJobs)
-                    .isFavorite(actionDocument.isFavorite())
-                    .createdAt(actionDocument.getCreatedAt())
-                    .build();
-        });
+    private ActionOverviewDTO toActionOverviewDTO(ActionDocument actionDocument) {
+        String actionId = actionDocument.getHash();
+        ActionStatistics actionStatistics = actionManagerStatistics.getActionStats(actionId);
+        long numberOfJobs = actionStatistics.getNumberOfJobs().get();
+        long numberOfFailureJobs = actionStatistics.getNumberOfFailureJobs().get();
+        long numberOfSuccessJobs = actionStatistics.getNumberOfSuccessJobs().get();
+        long numberOfScheduleJobs = actionStatistics.getNumberOfScheduleJobs().get();
+        long numberOfPendingJobs = actionStatistics.getNumberOfPendingJobs().get();
+
+        return ActionOverviewDTO.builder()
+                .name(actionDocument.getActionName())
+                .hash(actionId)
+                .actionStatus(actionDocument.getActionStatus().name())
+                .numberOfScheduleJobs(numberOfScheduleJobs)
+                .numberOfFailureJobs(numberOfFailureJobs)
+                .numberOfSuccessJobs(numberOfSuccessJobs)
+                .numberOfPendingJobs(numberOfPendingJobs)
+                .numberOfJobs(numberOfJobs)
+                .isFavorite(actionDocument.isFavorite())
+                .createdAt(actionDocument.getCreatedAt())
+                .build();
     }
 
     private ActionExecutionContext getActionExecutionContextForNewJobs(String actionId,
