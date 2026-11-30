@@ -284,7 +284,7 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
                 )}
               </div>
               {outputExpanded && (
-                <pre className="p-3 text-xs font-mono bg-secondary-950 text-secondary-100 overflow-x-auto max-h-72 whitespace-pre-wrap break-words">
+                <pre className="p-3 text-xs font-mono bg-secondary-50 dark:bg-secondary-900 text-secondary-900 dark:text-secondary-100 overflow-x-auto max-h-72 whitespace-pre-wrap break-words">
                   {selectedRun.output || 'No output recorded for this execution.'}
                 </pre>
               )}
@@ -327,7 +327,7 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
                 )}
               </div>
               {errorExpanded && (
-                <pre className="p-3 text-xs font-mono bg-error-950/90 text-error-100 overflow-x-auto max-h-72 whitespace-pre-wrap break-words">
+                <pre className="p-3 text-xs font-mono bg-red-50 dark:bg-red-950 text-red-900 dark:text-red-100 overflow-x-auto max-h-72 whitespace-pre-wrap break-words">
                   {selectedRun.failureNotes || 'No errors recorded for this execution.'}
                 </pre>
               )}
