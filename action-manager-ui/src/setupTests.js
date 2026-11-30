@@ -4,6 +4,10 @@
 // learn more: https://github.com/testing-library/jest-dom
 import '@testing-library/jest-dom';
 
+if (typeof window.CSS === 'undefined' || typeof window.CSS.supports !== 'function') {
+  window.CSS = { supports: () => false };
+}
+
 // Mock window._env_ for tests
 window._env_ = {
   REACT_APP_API_URL: 'http://localhost:8080',
