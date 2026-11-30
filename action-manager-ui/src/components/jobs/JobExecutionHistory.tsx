@@ -26,6 +26,7 @@ export interface JobExecutionHistoryProps {
   restClient: RestClient;
   refreshTrigger?: number;
   initialExecutions?: PagingResult;
+  embedded?: boolean;
 }
 
 export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
@@ -33,6 +34,7 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
   restClient,
   refreshTrigger = 0,
   initialExecutions,
+  embedded = false,
 }) => {
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
@@ -152,7 +154,13 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
   ];
 
   return (
-    <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 font-sans -mt-2">
+    <div
+      className={
+        embedded
+          ? 'w-full pb-12 font-sans'
+          : 'w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pb-12 font-sans -mt-2'
+      }
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
         <div>
           <h2 className="text-lg font-semibold text-secondary-900 dark:text-white flex items-center gap-2">
