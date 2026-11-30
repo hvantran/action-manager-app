@@ -1,6 +1,7 @@
 package com.hoatv.action.manager.controllers;
 
 import com.hoatv.action.manager.services.ActionManagerStatistics;
+import com.hoatv.action.manager.services.StatisticsService;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration;
 import org.springframework.boot.autoconfigure.data.mongo.MongoDataAutoConfiguration;
@@ -35,6 +36,9 @@ public class TestConfig {
 
     @MockBean
     private ActionManagerStatistics actionManagerStatistics;
+
+    @MockBean
+    private StatisticsService statisticsService;
 
     @Configuration
     @EnableWebSecurity

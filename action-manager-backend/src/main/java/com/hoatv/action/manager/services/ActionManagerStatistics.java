@@ -113,6 +113,38 @@ public class ActionManagerStatistics {
                 .sum();
     }
 
+    public long getTotalJobs() {
+        return actionStatisticsMapping.values()
+                .stream()
+                .mapToLong(stats -> stats.getNumberOfJobs().get())
+                .sum();
+    }
+
+    public long getTotalSuccessJobs() {
+        return actionStatisticsMapping.values()
+                .stream()
+                .mapToLong(stats -> stats.getNumberOfSuccessJobs().get())
+                .sum();
+    }
+
+    public long getTotalPendingJobs() {
+        return actionStatisticsMapping.values()
+                .stream()
+                .mapToLong(stats -> stats.getNumberOfPendingJobs().get())
+                .sum();
+    }
+
+    public java.util.List<Map.Entry<String, ActionStatistics>> getTopFailingActions(int limit) {
+        return actionStatisticsMapping.entrySet()
+                .stream()
+                .filter(entry -> entry.getValue().getNumberOfFailureJobs().get() > 0)
+                .sorted((a, b) -> Long.compare(
+                        b.getValue().getNumberOfFailureJobs().get(),
+                        a.getValue().getNumberOfFailureJobs().get()))
+                .limit(limit)
+                .toList();
+    }
+
     @Builder
     @Getter
     @Setter

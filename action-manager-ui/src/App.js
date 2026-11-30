@@ -15,6 +15,7 @@ import ActionSummary from './components/actions/ActionSummary';
 import JobCreation from './components/jobs/JobCreation';
 import JobDetail from './components/jobs/JobDetail';
 import JobSummary from './components/jobs/JobSummary';
+import StatisticsDashboard from './components/statistics/StatisticsDashboard';
 import PrimarySearchAppBar from './ResponsiveAppBar';
 import { useUserInfo } from './hooks/useUserInfo';
 
@@ -76,6 +77,7 @@ function AppContent() {
           <Route path="/actions/:actionId/jobs/:jobId" element={<JobDetail />} />
           <Route path="/jobs" element={<JobSummary />} />
           <Route path="/jobs/:jobId" element={<JobDetail />} />
+          <Route path="/statistics" element={<StatisticsDashboard />} />
         </Routes>
       </main>
       <AppFooter
