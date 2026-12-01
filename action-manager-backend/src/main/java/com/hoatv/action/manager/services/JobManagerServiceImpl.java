@@ -9,6 +9,7 @@ import com.hoatv.action.manager.collections.*;
 import com.hoatv.action.manager.document.transformers.JobTransformer;
 import com.hoatv.action.manager.dtos.*;
 import com.hoatv.fwk.common.exceptions.EntityNotFoundException;
+import com.hoatv.fwk.common.exceptions.InvalidArgumentException;
 import com.hoatv.action.manager.repositories.JobDocumentRepository;
 import com.hoatv.action.manager.repositories.JobExecutionHistoryRepository;
 import com.hoatv.action.manager.repositories.JobExecutionResultDocumentRepository;
@@ -40,6 +41,7 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.util.Predicates;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.scheduling.support.CronExpression;
 
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -415,6 +417,8 @@ public class JobManagerServiceImpl implements JobManagerService {
     @Transactional
     @LoggingMonitor(description = "Initial job: {argument0.getJobName()} from job definition")
     public Pair<String, String> initialJobs(JobDefinitionDTO jobDefinitionDTO, String actionId) {
+        validateSchedule(jobDefinitionDTO.isScheduled(), jobDefinitionDTO.getCronExpression(),
+                jobDefinitionDTO.getTimezone(), jobDefinitionDTO.getScheduleInterval());
         JobDocument entity = JobTransformer.fromJobDefinition(jobDefinitionDTO, actionId);
         JobDocument jobDocument = jobDocumentRepository.save(entity);
         JobResultDocument.JobResultDocumentBuilder jobResultDocumentBuilder = JobResultDocument.builder()
@@ -430,6 +434,8 @@ public class JobManagerServiceImpl implements JobManagerService {
     @Override
     @LoggingMonitor(description = "Dry run job: {argument0.getJobName()}")
     public DryRunResultDTO processNonePersistenceJob(ImmutableJob immutableJob, ImmutableAction immutableAction) {
+        validateSchedule(immutableJob.isScheduled(), immutableJob.getCronExpression(),
+                immutableJob.getTimezone(), immutableJob.getScheduleInterval());
         String jobName = immutableJob.getJobName();
         long startedAt = DateTimeUtils.getCurrentEpochTimeInMillisecond();
         try {
@@ -472,9 +478,33 @@ public class JobManagerServiceImpl implements JobManagerService {
     @Transactional
     @LoggingMonitor(description = "Update job: {argument1.getJobName()}")
     public void update(String hash, JobDefinitionDTO jobDefinitionDTO) {
+        validateSchedule(jobDefinitionDTO.isScheduled(), jobDefinitionDTO.getCronExpression(),
+                jobDefinitionDTO.getTimezone(), jobDefinitionDTO.getScheduleInterval());
         JobDocument persistenceJobDocument = getJobDocument(hash);
+        boolean scheduleChanged = persistenceJobDocument.isScheduled() != jobDefinitionDTO.isScheduled()
+                || persistenceJobDocument.getJobStatus() != jobDefinitionDTO.getJobStatus()
+                || !Objects.equals(persistenceJobDocument.getCronExpression(), jobDefinitionDTO.getCronExpression())
+                || !Objects.equals(persistenceJobDocument.getTimezone(), jobDefinitionDTO.getTimezone())
+                || persistenceJobDocument.getScheduleInterval() != jobDefinitionDTO.getScheduleInterval()
+                || !Objects.equals(persistenceJobDocument.getScheduleUnit(), jobDefinitionDTO.getScheduleUnit());
         updateFromJobDefinitionDTO(persistenceJobDocument, jobDefinitionDTO);
         jobDocumentRepository.save(persistenceJobDocument);
+
+        if (scheduleChanged) {
+            ScheduledFuture<?> existingFuture = scheduledJobRegistry.remove(hash);
+            if (existingFuture != null) {
+                scheduleTaskMgmtService.cancel(existingFuture);
+            }
+            if (persistenceJobDocument.isScheduled() && persistenceJobDocument.getJobStatus() == JobStatus.ACTIVE) {
+                JobResultDocument resultDocument = jobResultDocumentRepository.findByJobId(hash);
+                ActionDocument actionDocument = mongoTemplate.findById(persistenceJobDocument.getActionId(), ActionDocument.class);
+                if (resultDocument != null && actionDocument != null) {
+                    ScheduledFuture<?> scheduledFuture = processScheduleJob(persistenceJobDocument,
+                            resultDocument.getHash(), actionDocument, (previous, next) -> {});
+                    scheduledJobRegistry.put(hash, scheduledFuture);
+                }
+            }
+        }
     }
 
 
@@ -607,12 +637,34 @@ public class JobManagerServiceImpl implements JobManagerService {
         }
     }
 
+    private void validateSchedule(boolean isScheduled, String cronExpression, String timezone, int scheduleInterval) {
+        if (!isScheduled) {
+            return;
+        }
+        boolean hasCron = StringUtils.isNotBlank(cronExpression);
+        boolean hasInterval = scheduleInterval > 0;
+        if (hasCron == hasInterval) {
+            throw new InvalidArgumentException("Scheduled job must use exactly one schedule mode");
+        }
+        if (hasCron) {
+            try {
+                CronExpression.parse(cronExpression.trim());
+                java.time.ZoneId.of(normalizeTimezone(timezone));
+            } catch (IllegalArgumentException exception) {
+                throw new InvalidArgumentException("Invalid cron expression or timezone: " + exception.getMessage());
+            }
+        }
+    }
+
+    private String normalizeTimezone(String timezone) {
+        return StringUtils.isBlank(timezone) ? "UTC" : timezone.trim();
+    }
+
     private ScheduledFuture<?> processScheduleJob(ImmutableJob jobDocument,
                                                   String jobResultDocumentHash,
                                                   ImmutableAction immutableAction,
                                                   BiConsumer<JobExecutionStatus, JobExecutionStatus> callback) {
         String jobName = jobDocument.getJobName();
-        TimeUnit timeUnit = TimeUnit.valueOf(jobDocument.getScheduleUnit());
         Callable<Void> jobProcessRunnable = () -> {
             // Make sure the job data is up-to-date for each running time
             Optional<JobDocument> jobDocument1 = jobDocumentRepository.findById(jobDocument.getHash());
@@ -623,9 +675,18 @@ public class JobManagerServiceImpl implements JobManagerService {
             return null;
         };
 
-        long scheduleIntervalInMs = timeUnit.toMillis(jobDocument.getScheduleInterval());
-        TaskEntry taskEntry = new TaskEntry(jobName, ACTION_MANAGER, jobProcessRunnable, 0, scheduleIntervalInMs);
-        ScheduledFuture<?> scheduledFuture = scheduleTaskMgmtService.scheduleFixedRateTask(taskEntry, 1000, TimeUnit.MILLISECONDS);
+        TaskEntry taskEntry = new TaskEntry(jobName, ACTION_MANAGER, jobProcessRunnable, 0, 0);
+        ScheduledFuture<?> scheduledFuture;
+        if (StringUtils.isNotBlank(jobDocument.getCronExpression())) {
+            taskEntry.setCronExpression(jobDocument.getCronExpression().trim());
+            taskEntry.setTimezone(normalizeTimezone(jobDocument.getTimezone()));
+            scheduledFuture = scheduleTaskMgmtService.scheduleCronTask(taskEntry, 1000, TimeUnit.MILLISECONDS);
+        } else {
+            TimeUnit timeUnit = TimeUnit.valueOf(jobDocument.getScheduleUnit());
+            long scheduleIntervalInMs = timeUnit.toMillis(jobDocument.getScheduleInterval());
+            taskEntry.setPeriodInMillis(scheduleIntervalInMs);
+            scheduledFuture = scheduleTaskMgmtService.scheduleFixedRateTask(taskEntry, 1000, TimeUnit.MILLISECONDS);
+        }
         if (Objects.isNull(scheduledFuture)) {
             LOGGER.error("Reached to maximum number of schedule thread, no more thread to process {}", jobName);
             return null;

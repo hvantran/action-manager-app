@@ -7,6 +7,7 @@ import {
   PropertyMetadata,
   PropType,
   Button,
+  Card,
 } from '@hvantran/ui-component-library';
 import { Wrench } from 'lucide-react';
 import {
@@ -39,6 +40,8 @@ export default function JobCreation() {
   const [dryRunLoading, setDryRunLoading] = useState(false);
   const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
   const [dryRunError, setDryRunError] = useState<string | null>(null);
+  const [cronPreview, setCronPreview] = useState<Array<string>>([]);
+  const [cronPreviewError, setCronPreviewError] = useState<string | null>(null);
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
 
   const [steps, setSteps] = useState<StepMetadata[]>([
@@ -96,9 +99,42 @@ export default function JobCreation() {
           propValue: 0,
           colSpan: 6,
           propType: PropType.Selection,
+          dependOn: [{ propName: 'scheduleMode', equals: 'INTERVAL' }],
           selectionMeta: {
             selections: JOB_SCHEDULE_TIME_SELECTION,
           },
+        },
+        {
+          propName: 'scheduleMode',
+          propLabel: 'Schedule Type',
+          propValue: 'INTERVAL',
+          colSpan: 6,
+          propType: PropType.Selection,
+          dependOn: [{ propName: 'isScheduled', equals: true }],
+          selectionMeta: {
+            selections: [
+              { label: 'Interval', value: 'INTERVAL' },
+              { label: 'Cron', value: 'CRON' },
+            ],
+          },
+        },
+        {
+          propName: 'cronExpression',
+          propLabel: 'Cron Expression',
+          propDescription: '6 fields: second minute hour day-of-month month day-of-week. Example: 0 */5 * * * *',
+          propValue: '',
+          colSpan: 6,
+          propType: PropType.InputText,
+          dependOn: [{ propName: 'scheduleMode', equals: 'CRON' }],
+        },
+        {
+          propName: 'timezone',
+          propLabel: 'Timezone',
+          propDescription: 'IANA timezone. Example: Asia/Ho_Chi_Minh or UTC',
+          propValue: 'UTC',
+          colSpan: 6,
+          propType: PropType.InputText,
+          dependOn: [{ propName: 'scheduleMode', equals: 'CRON' }],
         },
         {
           propName: 'outputTargets',
@@ -160,6 +196,9 @@ export default function JobCreation() {
               if (p.propName === 'name') {
                 return { ...p, propValue: `${jobDetail.name || ''} - Copy` };
               }
+              if (p.propName === 'scheduleMode') {
+                return { ...p, propValue: jobDetail.cronExpression ? 'CRON' : 'INTERVAL' };
+              }
               const val = (jobDetail as any)[p.propName];
               return val !== undefined ? { ...p, propValue: val } : p;
             }),
@@ -168,6 +207,29 @@ export default function JobCreation() {
       });
     }
   }, [copyJobId, restClient]);
+
+  useEffect(() => {
+    const scheduledMode = steps[0].properties.find((p) => p.propName === 'scheduleMode')?.propValue;
+    const expression = steps[0].properties.find((p) => p.propName === 'cronExpression')?.propValue;
+    const timezone = steps[0].properties.find((p) => p.propName === 'timezone')?.propValue || 'UTC';
+    if (scheduledMode !== 'CRON' || !expression) {
+      setCronPreview([]);
+      setCronPreviewError(null);
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      JobAPI.previewCron(expression, timezone, restClient)
+        .then((preview) => {
+          setCronPreview(preview.nextExecutions);
+          setCronPreviewError(null);
+        })
+        .catch((error) => {
+          setCronPreview([]);
+          setCronPreviewError(error instanceof Error ? error.message : 'Invalid cron expression');
+        });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [steps, restClient]);
 
   const handlePropertyChange = (stepIndex: number, propName: string, value: any) => {
     setSteps((prev) =>
@@ -178,6 +240,13 @@ export default function JobCreation() {
           properties: step.properties.map((p) => {
             if (p.propName === propName) {
               return { ...p, propValue: value };
+            }
+            if (propName === 'scheduleMode' && value === 'CRON' && p.propName === 'scheduleInterval') {
+              return { ...p, propValue: 0 };
+            }
+            if (propName === 'scheduleMode' && value === 'INTERVAL'
+                && (p.propName === 'cronExpression' || p.propName === 'timezone')) {
+              return { ...p, propValue: p.propName === 'timezone' ? 'UTC' : '' };
             }
             return p;
           }),
@@ -247,6 +316,20 @@ export default function JobCreation() {
         result={dryRunResult}
         requestError={dryRunError}
       />
+      {(cronPreview.length > 0 || cronPreviewError) && (
+        <div className="w-full max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 pb-6">
+          <Card variant="outlined" className="p-4">
+            <strong>Next executions</strong>
+            {cronPreviewError ? (
+              <>{cronPreviewError}</>
+            ) : (
+              cronPreview.map((timestamp) => (
+                <React.Fragment key={timestamp}>{timestamp}</React.Fragment>
+              ))
+            )}
+          </Card>
+        </div>
+      )}
     </>
   );
 }

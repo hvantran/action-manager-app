@@ -36,6 +36,8 @@ public class JobDocument implements ImmutableJob {
     private boolean isScheduled;
     private int scheduleInterval;
     private String scheduleUnit;
+    private String cronExpression;
+    private String timezone;
     private long createdAt;
     private long updatedAt;
     private JobStatus jobStatus;

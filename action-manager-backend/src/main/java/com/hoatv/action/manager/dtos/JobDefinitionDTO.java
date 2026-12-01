@@ -64,6 +64,14 @@ public class JobDefinitionDTO implements ImmutableJob {
     private String scheduleUnit = TimeUnit.MINUTES.name();
 
     @Setter
+    @JsonProperty("cronExpression")
+    private String cronExpression;
+
+    @Setter
+    @JsonProperty("timezone")
+    private String timezone;
+
+    @Setter
     @JsonProperty("outputTargets")
     private List<String> outputTargets = List.of(JobOutputTarget.CONSOLE.name());
 
