@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
   JobCreationTemplate,
+  ActionManagerDryRunResultModal,
   StepMetadata,
   PropertyMetadata,
   PropType,
@@ -20,7 +21,6 @@ import {
   ROOT_BREADCRUMB,
 } from '../AppConstants';
 import { RestClient } from '../GenericConstants';
-import DryRunResultModal from './DryRunResultModal';
 
 export default function JobCreation() {
   const navigate = useNavigate();
@@ -240,7 +240,7 @@ export default function JobCreation() {
         </Button>
       </div>
 
-      <DryRunResultModal
+      <ActionManagerDryRunResultModal
         isOpen={dryRunModalOpen}
         onClose={() => setDryRunModalOpen(false)}
         loading={dryRunLoading}

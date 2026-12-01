@@ -6,6 +6,7 @@ import {
   Card,
   DynamicForm,
   ConfirmationDialog,
+  ActionManagerDryRunResultModal,
   PropertyMetadata,
   PropType,
   GenericActionMetadata,
@@ -38,7 +39,6 @@ import {
 } from '../AppConstants';
 import { RestClient } from '../GenericConstants';
 import JobExecutionHistory from './JobExecutionHistory';
-import DryRunResultModal from './DryRunResultModal';
 
 export default function JobDetail() {
   const navigate = useNavigate();
@@ -381,7 +381,7 @@ export default function JobDetail() {
         }}
       />
 
-      <DryRunResultModal
+      <ActionManagerDryRunResultModal
         isOpen={dryRunModalOpen}
         onClose={() => setDryRunModalOpen(false)}
         loading={dryRunLoading}
