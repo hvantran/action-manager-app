@@ -9,6 +9,7 @@ import com.hoatv.action.manager.document.transformers.ActionTransformer;
 import com.hoatv.action.manager.document.transformers.JobTransformer;
 import com.hoatv.action.manager.dtos.ActionDefinitionDTO;
 import com.hoatv.action.manager.dtos.ActionOverviewDTO;
+import com.hoatv.action.manager.dtos.DryRunResultDTO;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.RestoreResponse;
 import com.hoatv.fwk.common.exceptions.EntityNotFoundException;
@@ -181,11 +182,12 @@ public class ActionManagerServiceImpl implements ActionManagerService {
     }
 
     @Override
-    @LoggingMonitor(description = "Dry dun action: {argument0.getActionName()}")
-    public void dryRun(ActionDefinitionDTO actionDefinition) {
-        Consumer<JobDefinitionDTO> dryRunJob = jobDefinitionDTO -> 
-                jobManagerService.processNonePersistenceJob(jobDefinitionDTO, actionDefinition);
-        actionDefinition.getJobs().forEach(dryRunJob);
+    @LoggingMonitor(description = "Dry run action: {argument0.getActionName()}")
+    public List<DryRunResultDTO> dryRun(ActionDefinitionDTO actionDefinition) {
+        List<JobDefinitionDTO> jobs = Optional.ofNullable(actionDefinition.getJobs()).orElse(List.of());
+        return jobs.stream()
+                .map(jobDefinitionDTO -> jobManagerService.processNonePersistenceJob(jobDefinitionDTO, actionDefinition))
+                .toList();
     }
 
     @Override

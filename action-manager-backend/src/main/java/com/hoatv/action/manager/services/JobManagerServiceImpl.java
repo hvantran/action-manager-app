@@ -41,6 +41,8 @@ import org.springframework.data.util.Predicates;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.util.*;
 import java.util.AbstractMap.SimpleEntry;
 import java.util.concurrent.*;
@@ -427,14 +429,43 @@ public class JobManagerServiceImpl implements JobManagerService {
 
     @Override
     @LoggingMonitor(description = "Dry run job: {argument0.getJobName()}")
-    public void processNonePersistenceJob(ImmutableJob immutableJob, ImmutableAction immutableAction) {
+    public DryRunResultDTO processNonePersistenceJob(ImmutableJob immutableJob, ImmutableAction immutableAction) {
         String jobName = immutableJob.getJobName();
+        long startedAt = DateTimeUtils.getCurrentEpochTimeInMillisecond();
         try {
-            ImmutableJobResult jobResultImmutable = process(immutableJob, immutableAction);
-            LOGGER.info("Job result: {}", jobResultImmutable);
+            ImmutableJobResult jobResult = process(immutableJob, immutableAction);
+            long elapsedTimeMs = DateTimeUtils.getCurrentEpochTimeInMillisecond() - startedAt;
+            LOGGER.info("Job result: {}", jobResult);
+            boolean hasException = jobResult != null && StringUtils.isNotEmpty(jobResult.getException());
+            return DryRunResultDTO.builder()
+                    .jobName(jobName)
+                    .status(hasException ? JobExecutionStatus.FAILURE : JobExecutionStatus.SUCCESS)
+                    .result(jobResult != null ? jobResult.getData() : null)
+                    .elapsedTimeMs(elapsedTimeMs)
+                    .errorMessage(hasException ? jobResult.getException() : null)
+                    .build();
         } catch (Exception exception) {
+            long elapsedTimeMs = DateTimeUtils.getCurrentEpochTimeInMillisecond() - startedAt;
             LOGGER.error("An exception occurred while processing {} job", jobName, exception);
+            String message = StringUtils.isNotEmpty(exception.getMessage())
+                    ? exception.getMessage()
+                    : exception.getClass().getName();
+            return DryRunResultDTO.builder()
+                    .jobName(jobName)
+                    .status(JobExecutionStatus.FAILURE)
+                    .elapsedTimeMs(elapsedTimeMs)
+                    .errorMessage(message)
+                    .stackTrace(getStackTraceAsString(exception))
+                    .build();
         }
+    }
+
+    private String getStackTraceAsString(Throwable throwable) {
+        StringWriter stringWriter = new StringWriter();
+        try (PrintWriter printWriter = new PrintWriter(stringWriter)) {
+            throwable.printStackTrace(printWriter);
+        }
+        return stringWriter.toString();
     }
 
     @Override

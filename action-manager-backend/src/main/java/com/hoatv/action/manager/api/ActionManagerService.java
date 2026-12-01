@@ -4,6 +4,7 @@ import com.hoatv.action.manager.collections.ActionDocument;
 import com.hoatv.action.manager.collections.ActionStatus;
 import com.hoatv.action.manager.dtos.ActionDefinitionDTO;
 import com.hoatv.action.manager.dtos.ActionOverviewDTO;
+import com.hoatv.action.manager.dtos.DryRunResultDTO;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.RestoreResponse;
 import com.hoatv.fwk.common.ultilities.Pair;
@@ -65,7 +66,7 @@ public interface ActionManagerService {
 
     String addJobsToAction(String hash, List<JobDefinitionDTO> jobDefinitionDTOs);
 
-    void dryRun(ActionDefinitionDTO actionDefinition);
+    List<DryRunResultDTO> dryRun(ActionDefinitionDTO actionDefinition);
 
     Pair<String, byte[]> export(String actionId, ServletOutputStream responseOutputStream) throws IOException;
 

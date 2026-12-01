@@ -837,6 +837,15 @@ export class TemplateAPI {
   }
 }
 
+export interface DryRunResult {
+  jobName?: string;
+  status: 'SUCCESS' | 'FAILURE';
+  result?: unknown;
+  elapsedTimeMs: number;
+  errorMessage?: string;
+  stackTrace?: string;
+}
+
 export class JobAPI {
   static create = async (
     actionId: string,
@@ -986,24 +995,46 @@ export class JobAPI {
   static async dryRun(
     restClient: RestClient,
     propertyMetadata: Array<PropertyMetadata>,
-    actionId: string
+    actionId: string,
+    onResult?: (result: DryRunResult) => void,
+    onError?: (errorMessage: string) => void
   ) {
     const jobDefinition = getJobDefinition(propertyMetadata);
     const requestOptions = {
       method: 'POST',
       headers: {
         'Content-type': 'application/json',
+        Accept: 'application/json',
       },
       body: JSON.stringify(jobDefinition),
     };
 
-    const targetURL = `${JOB_MANAGER_API_URL}/validations?actionId=${actionId}`;
-    await restClient.sendRequest(requestOptions, targetURL, async () => {
-      return {
-        message: 'Dry run action successfully',
-        key: new Date().getTime(),
-      } as SnackbarMessage;
-    });
+    const targetURL = `${JOB_MANAGER_API_URL}/validations?actionId=${encodeURIComponent(actionId)}`;
+    await restClient.sendRequest(
+      requestOptions,
+      targetURL,
+      async (response) => {
+        const dryRunResult = (await response.json()) as DryRunResult;
+        onResult?.(dryRunResult);
+        return undefined;
+      },
+      async (response) => {
+        let message = `Dry run request failed (${response.status})`;
+        try {
+          const errorJson = await response.json();
+          if (errorJson?.message) {
+            message = errorJson.message;
+          }
+        } catch {
+          // ignore non-JSON error body
+        }
+        onError?.(message);
+        return {
+          message,
+          key: new Date().getTime(),
+        } as SnackbarMessage;
+      }
+    );
   }
 
   static loadExecutionsAsync = async (

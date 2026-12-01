@@ -309,4 +309,69 @@ class JobManagerServiceImplTest {
         verify(jobExecutionResultDocumentRepository).delete(jobResultDocument);
         verify(jobExecutionHistoryRepository).deleteByJobId(jobId);
     }
+
+    @Test
+    void testProcessNonePersistenceJobReturnsSuccessResult() {
+        JobDocument jobDocument = JobDocument.builder()
+                .jobName("dry-run-job")
+                .jobCategory(JobCategory.IO)
+                .configurations("{}")
+                .jobContent("return 'ok';")
+                .build();
+        ActionDocument actionDocument = ActionDocument.builder()
+                .actionName("test-action")
+                .configurations("{}")
+                .build();
+        when(outboundJobAuthBinder.run(any())).thenReturn(new JobResult(java.util.Map.of("count", 3)));
+
+        com.hoatv.action.manager.dtos.DryRunResultDTO result =
+                jobManagerService.processNonePersistenceJob(jobDocument, actionDocument);
+
+        assertEquals("dry-run-job", result.getJobName());
+        assertEquals(JobExecutionStatus.SUCCESS, result.getStatus());
+        assertEquals(java.util.Map.of("count", 3), result.getResult());
+    }
+
+    @Test
+    void testProcessNonePersistenceJobReturnsFailureWhenJobResultHasException() {
+        JobDocument jobDocument = JobDocument.builder()
+                .jobName("dry-run-job")
+                .jobCategory(JobCategory.IO)
+                .configurations("{}")
+                .jobContent("return 'bad';")
+                .build();
+        ActionDocument actionDocument = ActionDocument.builder()
+                .actionName("test-action")
+                .configurations("{}")
+                .build();
+        when(outboundJobAuthBinder.run(any())).thenReturn(new JobResult(null, "Script returned error"));
+
+        com.hoatv.action.manager.dtos.DryRunResultDTO result =
+                jobManagerService.processNonePersistenceJob(jobDocument, actionDocument);
+
+        assertEquals(JobExecutionStatus.FAILURE, result.getStatus());
+        assertEquals("Script returned error", result.getErrorMessage());
+    }
+
+    @Test
+    void testProcessNonePersistenceJobCapturesExceptionAndStackTrace() {
+        JobDocument jobDocument = JobDocument.builder()
+                .jobName("dry-run-job")
+                .jobCategory(JobCategory.IO)
+                .configurations("{}")
+                .jobContent("throw new Error('boom');")
+                .build();
+        ActionDocument actionDocument = ActionDocument.builder()
+                .actionName("test-action")
+                .configurations("{}")
+                .build();
+        when(outboundJobAuthBinder.run(any())).thenThrow(new RuntimeException("Script failed"));
+
+        com.hoatv.action.manager.dtos.DryRunResultDTO result =
+                jobManagerService.processNonePersistenceJob(jobDocument, actionDocument);
+
+        assertEquals(JobExecutionStatus.FAILURE, result.getStatus());
+        assertEquals("Script failed", result.getErrorMessage());
+        assertNotNull(result.getStackTrace());
+    }
 }

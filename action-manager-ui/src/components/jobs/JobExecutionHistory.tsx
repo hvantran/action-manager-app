@@ -5,17 +5,14 @@ import {
   TextTruncate,
   Modal,
   Button,
+  Terminal,
   ColumnMetadata,
   PagingResult,
 } from '@hvantran/ui-component-library';
 import {
   Clock,
-  Terminal,
+  Terminal as TerminalIcon,
   AlertTriangle,
-  ChevronDown,
-  ChevronRight,
-  Copy,
-  Check,
   RefreshCw,
 } from 'lucide-react';
 import { JobAPI, JobExecutionHistory as JobExecutionHistoryItem } from '../AppConstants';
@@ -43,9 +40,6 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
     initialExecutions || { totalElements: 0, content: [] }
   );
   const [selectedRun, setSelectedRun] = useState<JobExecutionHistoryItem | null>(null);
-  const [outputExpanded, setOutputExpanded] = useState(true);
-  const [errorExpanded, setErrorExpanded] = useState(true);
-  const [copiedSection, setCopiedSection] = useState<'output' | 'error' | null>(null);
 
   const loadExecutions = useCallback(() => {
     if (initialExecutions && refreshTrigger === 0) {
@@ -65,17 +59,6 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
 
   const handleOpenViewer = (run: JobExecutionHistoryItem) => {
     setSelectedRun(run);
-    setOutputExpanded(Boolean(run.output));
-    setErrorExpanded(Boolean(run.failureNotes));
-    setCopiedSection(null);
-  };
-
-  const handleCopy = (text: string, section: 'output' | 'error') => {
-    if (navigator?.clipboard?.writeText) {
-      navigator.clipboard.writeText(text);
-    }
-    setCopiedSection(section);
-    setTimeout(() => setCopiedSection(null), 2000);
   };
 
   const columns: ColumnMetadata<JobExecutionHistoryItem>[] = [
@@ -210,7 +193,7 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
         title={
           selectedRun ? (
             <div className="flex items-center gap-3">
-              <Terminal className="w-5 h-5 text-primary-600" />
+              <TerminalIcon className="w-5 h-5 text-primary-600" />
               <span>Execution Log Details</span>
               <JobStatusBadge status={(selectedRun.executionStatus || 'PENDING') as any} />
             </div>
@@ -247,91 +230,24 @@ export const JobExecutionHistory: React.FC<JobExecutionHistoryProps> = ({
               </div>
             </div>
 
-            {/* Expandable Output Section */}
-            <div className="rounded-lg border border-secondary-200 dark:border-secondary-800 overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 bg-secondary-50 dark:bg-secondary-900/60 border-b border-secondary-200 dark:border-secondary-800">
-                <button
-                  type="button"
-                  onClick={() => setOutputExpanded((prev) => !prev)}
-                  className="flex items-center gap-2 text-sm font-medium text-secondary-900 dark:text-white"
-                >
-                  {outputExpanded ? (
-                    <ChevronDown className="w-4 h-4 text-secondary-500" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4 text-secondary-500" />
-                  )}
-                  <Terminal className="w-4 h-4 text-primary-600" />
-                  <span>Output</span>
-                </button>
-                {selectedRun.output && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(selectedRun.output || '', 'output')}
-                    className="inline-flex items-center gap-1 text-xs text-secondary-600 hover:text-secondary-900 dark:text-secondary-300"
-                  >
-                    {copiedSection === 'output' ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-              {outputExpanded && (
-                <pre className="p-3 text-xs font-mono bg-secondary-50 dark:bg-secondary-900 text-secondary-900 dark:text-secondary-100 overflow-x-auto max-h-72 whitespace-pre-wrap break-words">
-                  {selectedRun.output || 'No output recorded for this execution.'}
-                </pre>
-              )}
-            </div>
+            <Terminal
+              title="Output"
+              variant={selectedRun.executionStatus === 'FAILURE' ? 'default' : 'success'}
+              content={selectedRun.output}
+              emptyText="No output recorded for this execution."
+              collapsible={true}
+              defaultExpanded={Boolean(selectedRun.output)}
+            />
 
-            {/* Expandable Error Details Section */}
-            <div className="rounded-lg border border-secondary-200 dark:border-secondary-800 overflow-hidden">
-              <div className="flex items-center justify-between px-3 py-2 bg-secondary-50 dark:bg-secondary-900/60 border-b border-secondary-200 dark:border-secondary-800">
-                <button
-                  type="button"
-                  onClick={() => setErrorExpanded((prev) => !prev)}
-                  className="flex items-center gap-2 text-sm font-medium text-secondary-900 dark:text-white"
-                >
-                  {errorExpanded ? (
-                    <ChevronDown className="w-4 h-4 text-secondary-500" />
-                  ) : (
-                    <ChevronRight className="w-4 h-4 text-secondary-500" />
-                  )}
-                  <AlertTriangle className="w-4 h-4 text-error-600" />
-                  <span>Error Details</span>
-                </button>
-                {selectedRun.failureNotes && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopy(selectedRun.failureNotes || '', 'error')}
-                    className="inline-flex items-center gap-1 text-xs text-secondary-600 hover:text-secondary-900 dark:text-secondary-300"
-                  >
-                    {copiedSection === 'error' ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy</span>
-                      </>
-                    )}
-                  </button>
-                )}
-              </div>
-              {errorExpanded && (
-                <pre className="p-3 text-xs font-mono bg-red-50 dark:bg-red-950 text-red-900 dark:text-red-100 overflow-x-auto max-h-72 whitespace-pre-wrap break-words">
-                  {selectedRun.failureNotes || 'No errors recorded for this execution.'}
-                </pre>
-              )}
-            </div>
+            <Terminal
+              title="Error Details"
+              variant="error"
+              icon={<AlertTriangle className="w-3.5 h-3.5 text-rose-400" />}
+              content={selectedRun.failureNotes}
+              emptyText="No errors recorded for this execution."
+              collapsible={true}
+              defaultExpanded={Boolean(selectedRun.failureNotes)}
+            />
           </div>
         )}
       </Modal>

@@ -3,6 +3,7 @@ package com.hoatv.action.manager.api;
 import com.hoatv.action.manager.collections.JobDocument;
 import com.hoatv.action.manager.collections.JobExecutionStatus;
 import com.hoatv.action.manager.collections.JobResultDocument;
+import com.hoatv.action.manager.dtos.DryRunResultDTO;
 import com.hoatv.action.manager.dtos.JobDefinitionDTO;
 import com.hoatv.action.manager.dtos.JobDetailDTO;
 import com.hoatv.action.manager.dtos.JobExecutionHistoryDTO;
@@ -54,7 +55,7 @@ public interface JobManagerService {
                                            PageRequest pageRequest,
                                            String searchText);
 
-    void processNonePersistenceJob(ImmutableJob immutableJob, ImmutableAction immutableAction);
+    DryRunResultDTO processNonePersistenceJob(ImmutableJob immutableJob, ImmutableAction immutableAction);
 
     Pair<String, String> initialJobs(JobDefinitionDTO jobDefinitionDTO, 
                                      String actionId);
