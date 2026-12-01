@@ -169,6 +169,8 @@ export interface JobDefinition {
   isScheduled: boolean | undefined;
   outputTargets: Array<string> | undefined;
   scheduleInterval: number | undefined;
+  cronExpression: string | undefined;
+  timezone: string | undefined;
   status: string | undefined;
   createdAt?: number | undefined;
   templates: string;
@@ -237,6 +239,8 @@ export interface JobDetailMetadata {
   isScheduled: boolean;
   outputTargets?: Array<string>;
   scheduleInterval?: number;
+  cronExpression?: string;
+  timezone?: string;
   createdAt?: number;
   status?: string;
   templates: string;
@@ -370,6 +374,15 @@ export const getJobDefinition = (properties: Array<PropertyMetadata>) => {
   const scheduleInterval = findPropertyByCondition(properties, (property) =>
     property.propName.startsWith('scheduleInterval')
   )?.propValue;
+  const scheduleMode = findPropertyByCondition(properties, (property) =>
+    property.propName.startsWith('scheduleMode')
+  )?.propValue;
+  const cronExpression = findPropertyByCondition(properties, (property) =>
+    property.propName.startsWith('cronExpression')
+  )?.propValue;
+  const timezone = findPropertyByCondition(properties, (property) =>
+    property.propName.startsWith('timezone')
+  )?.propValue;
   const status = findPropertyByCondition(properties, (property) =>
     property.propName.startsWith('status')
   )?.propValue;
@@ -388,7 +401,9 @@ export const getJobDefinition = (properties: Array<PropertyMetadata>) => {
     status,
     isScheduled,
     templates,
-    scheduleInterval: isScheduled ? scheduleInterval : 0,
+    scheduleInterval: isScheduled && scheduleMode !== 'CRON' ? scheduleInterval : 0,
+    cronExpression: isScheduled && scheduleMode === 'CRON' ? cronExpression : undefined,
+    timezone: isScheduled && scheduleMode === 'CRON' ? timezone || 'UTC' : undefined,
   } as JobDefinition;
 };
 
@@ -847,6 +862,25 @@ export interface DryRunResult {
 }
 
 export class JobAPI {
+  static async previewCron(expression: string, timezone: string, restClient: RestClient) {
+    const targetURL = `${JOB_MANAGER_API_URL}/cron-preview?expression=${encodeURIComponent(expression)}&timezone=${encodeURIComponent(timezone || 'UTC')}`;
+    const response = await fetch(targetURL, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      credentials: 'include',
+    });
+    if (!response.ok) {
+      let message = 'Invalid cron expression or timezone';
+      try {
+        const error = await response.json();
+        message = error.message || message;
+      } catch {
+        // Keep the standard validation message when the server has no JSON detail.
+      }
+      throw new Error(message);
+    }
+    return await response.json() as { timezone: string; nextExecutions: Array<string> };
+  }
   static create = async (
     actionId: string,
     restClient: RestClient,

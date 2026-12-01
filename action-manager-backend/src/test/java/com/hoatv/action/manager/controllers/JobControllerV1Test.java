@@ -68,6 +68,24 @@ class JobControllerV1Test {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Test
+    void testCronPreviewReturnsNextExecutions() throws Exception {
+        mockMvc.perform(get("/v1/jobs/cron-preview")
+                        .param("expression", "0 */5 * * * *")
+                        .param("timezone", "UTC"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nextExecutions").isArray())
+                .andExpect(jsonPath("$.nextExecutions.length()").value(5));
+    }
+
+    @Test
+    void testCronPreviewRejectsInvalidExpression() throws Exception {
+        mockMvc.perform(get("/v1/jobs/cron-preview")
+                        .param("expression", "not a cron")
+                        .param("timezone", "UTC"))
+                .andExpect(status().isBadRequest());
+    }
+
     private JobDefinitionDTO getJobDefinitionDTO() {
         JobDefinitionDTO job = new JobDefinitionDTO();
         job.setJobName("Job 1");

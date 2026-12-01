@@ -61,6 +61,8 @@ export default function JobDetail() {
   const [dryRunLoading, setDryRunLoading] = useState(false);
   const [dryRunResult, setDryRunResult] = useState<DryRunResult | null>(null);
   const [dryRunError, setDryRunError] = useState<string | null>(null);
+  const [cronPreview, setCronPreview] = useState<Array<string>>([]);
+  const [cronPreviewError, setCronPreviewError] = useState<string | null>(null);
 
   const restClient = useMemo(() => new RestClient(setCircleProcessOpen), [setCircleProcessOpen]);
   const executionRestClient = useMemo(() => new RestClient(() => {}), []);
@@ -120,9 +122,43 @@ export default function JobDetail() {
       disabled: true,
       colSpan: 6,
       propType: PropType.Selection,
+      dependOn: [{ propName: 'scheduleMode', equals: 'INTERVAL' }],
       selectionMeta: {
         selections: JOB_SCHEDULE_TIME_SELECTION,
       },
+    },
+    {
+      propName: 'scheduleMode',
+      propLabel: 'Schedule Type',
+      propValue: 'INTERVAL',
+      disabled: true,
+      colSpan: 6,
+      propType: PropType.Selection,
+      dependOn: [{ propName: 'isScheduled', equals: true }],
+      selectionMeta: {
+        selections: [
+          { label: 'Interval', value: 'INTERVAL' },
+          { label: 'Cron', value: 'CRON' },
+        ],
+      },
+    },
+    {
+      propName: 'cronExpression',
+      propLabel: 'Cron Expression',
+      propValue: '',
+      disabled: true,
+      colSpan: 6,
+      propType: PropType.InputText,
+      dependOn: [{ propName: 'scheduleMode', equals: 'CRON' }],
+    },
+    {
+      propName: 'timezone',
+      propLabel: 'Timezone',
+      propValue: 'UTC',
+      disabled: true,
+      colSpan: 6,
+      propType: PropType.InputText,
+      dependOn: [{ propName: 'scheduleMode', equals: 'CRON' }],
     },
     {
       propName: 'outputTargets',
@@ -183,6 +219,9 @@ export default function JobDetail() {
 
       setProperties((prev) =>
         prev.map((p) => {
+          if (p.propName === 'scheduleMode') {
+            return { ...p, propValue: jobDetail.cronExpression ? 'CRON' : 'INTERVAL' };
+          }
           const val = (jobDetail as any)[p.propName];
           return val !== undefined ? { ...p, propValue: val } : p;
         })
@@ -194,11 +233,41 @@ export default function JobDetail() {
     loadJob();
   }, [jobId]);
 
+  useEffect(() => {
+    const scheduledMode = properties.find((p) => p.propName === 'scheduleMode')?.propValue;
+    const expression = properties.find((p) => p.propName === 'cronExpression')?.propValue;
+    const timezone = properties.find((p) => p.propName === 'timezone')?.propValue || 'UTC';
+    if (scheduledMode !== 'CRON' || !expression) {
+      setCronPreview([]);
+      setCronPreviewError(null);
+      return;
+    }
+    const timeout = window.setTimeout(() => {
+      JobAPI.previewCron(expression, timezone, restClient)
+        .then((preview) => {
+          setCronPreview(preview.nextExecutions);
+          setCronPreviewError(null);
+        })
+        .catch((error) => {
+          setCronPreview([]);
+          setCronPreviewError(error instanceof Error ? error.message : 'Invalid cron expression');
+        });
+    }, 300);
+    return () => window.clearTimeout(timeout);
+  }, [properties, restClient]);
+
   const handlePropertyChange = (propName: string, value: any) => {
     setProperties((prev) =>
       prev.map((p) => {
         if (p.propName === propName) {
           return { ...p, propValue: value };
+        }
+        if (propName === 'scheduleMode' && value === 'CRON' && p.propName === 'scheduleInterval') {
+          return { ...p, propValue: 0 };
+        }
+        if (propName === 'scheduleMode' && value === 'INTERVAL'
+            && (p.propName === 'cronExpression' || p.propName === 'timezone')) {
+          return { ...p, propValue: p.propName === 'timezone' ? 'UTC' : '' };
         }
         return p;
       })
@@ -346,13 +415,27 @@ export default function JobDetail() {
       />
 
       {activeTab === 'configurations' ? (
-        <Card variant="outlined" className="p-6">
-          <DynamicForm
-            properties={properties}
-            onChange={handlePropertyChange}
-            disabled={!isEditing}
-          />
-        </Card>
+        <>
+          <Card variant="outlined" className="p-6">
+            <DynamicForm
+              properties={properties}
+              onChange={handlePropertyChange}
+              disabled={!isEditing}
+            />
+          </Card>
+          {(cronPreview.length > 0 || cronPreviewError) && (
+            <Card variant="outlined" className="p-4 mt-4">
+              <strong>Next executions</strong>
+              {cronPreviewError ? (
+                <>{cronPreviewError}</>
+              ) : (
+                cronPreview.map((timestamp) => (
+                  <React.Fragment key={timestamp}>{timestamp}</React.Fragment>
+                ))
+              )}
+            </Card>
+          )}
+        </>
       ) : (
         <JobExecutionHistory
           jobId={jobId}

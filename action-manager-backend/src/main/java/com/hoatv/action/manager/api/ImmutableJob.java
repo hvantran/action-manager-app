@@ -25,6 +25,10 @@ public interface ImmutableJob {
 
     String getScheduleUnit();
 
+    String getCronExpression();
+
+    String getTimezone();
+
     List<String> getOutputTargets();
 
     String getConfigurations();

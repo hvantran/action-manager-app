@@ -36,6 +36,8 @@ public final class JobTransformer {
         jobDocument.setJobStatus(jobDefinitionDTO.getJobStatus());
         jobDocument.setScheduled(jobDefinitionDTO.isScheduled());
         jobDocument.setScheduleInterval(jobDefinitionDTO.getScheduleInterval());
+        jobDocument.setCronExpression(jobDefinitionDTO.getCronExpression());
+        jobDocument.setTimezone(jobDefinitionDTO.getTimezone());
         jobDocument.setContentTemplates(jobDefinitionDTO.getContentTemplates());
         jobDocument.setOutputTargets(jobDefinitionDTO.getOutputTargets());
     }
@@ -53,6 +55,8 @@ public final class JobTransformer {
                 .isScheduled(jobDefinitionDTO.isScheduled())
                 .contentTemplates(jobDefinitionDTO.getContentTemplates())
                 .scheduleInterval(jobDefinitionDTO.getScheduleInterval())
+                .cronExpression(jobDefinitionDTO.getCronExpression())
+                .timezone(jobDefinitionDTO.getTimezone())
                 .outputTargets(jobDefinitionDTO.getOutputTargets())
                 .createdAt(DateTimeUtils.getCurrentEpochTimeInSecond())
                 .actionId(actionId)
@@ -69,6 +73,8 @@ public final class JobTransformer {
                 .outputTargets(jobDocument.getOutputTargets())
                 .isScheduled(jobDocument.isScheduled())
                 .scheduleInterval(jobDocument.getScheduleInterval())
+                .cronExpression(jobDocument.getCronExpression())
+                .timezone(jobDocument.getTimezone())
                 .scheduleUnit(jobDocument.getScheduleUnit())
                 .createdAt(jobDocument.getCreatedAt())
                 .contentTemplates(jobDocument.getContentTemplates())
@@ -88,6 +94,8 @@ public final class JobTransformer {
                 .isScheduled(jobDocument.isScheduled())
                 .scheduleInterval(jobDocument.getScheduleInterval())
                 .scheduleTimeUnit(jobDocument.getScheduleUnit())
+                .cronExpression(jobDocument.getCronExpression())
+                .timezone(jobDocument.getTimezone())
                 .isAsync(jobDocument.isAsync())
                 .contentTemplates(jobDocument.getContentTemplates())
                 .status(jobDocument.getJobStatus().name())

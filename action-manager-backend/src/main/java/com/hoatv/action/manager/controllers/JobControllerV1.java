@@ -22,10 +22,18 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.hoatv.fwk.common.exceptions.InvalidArgumentException;
 
 @RestController
 @RequestMapping(value = "/v1/jobs", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -70,6 +78,36 @@ public class JobControllerV1 {
     public ResponseEntity<Object> getJobById(@PathVariable("jobId") String jobId) {
         JobDetailDTO jobDetailDTO = jobManagerService.getJobDetails(jobId);
         return ResponseEntity.ok(jobDetailDTO);
+    }
+
+    @GetMapping(path = "/cron-preview", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<Object> getCronPreview(
+            @RequestParam("expression") String expression,
+            @RequestParam(value = "timezone", required = false) String timezone) {
+        String normalizedTimezone = timezone == null || timezone.isBlank() ? "UTC" : timezone.trim();
+        CronExpression cronExpression;
+        ZoneId zoneId;
+        try {
+            cronExpression = CronExpression.parse(expression);
+            zoneId = ZoneId.of(normalizedTimezone);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidArgumentException("Invalid cron expression or timezone: " + exception.getMessage());
+        }
+
+        ZonedDateTime next = ZonedDateTime.now(zoneId);
+        List<String> nextExecutions = new ArrayList<>();
+        for (int index = 0; index < 5; index++) {
+            ZonedDateTime execution = cronExpression.next(next);
+            if (execution == null) {
+                break;
+            }
+            nextExecutions.add(execution.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME));
+            next = execution;
+        }
+        return ResponseEntity.ok(Map.of(
+                "timezone", normalizedTimezone,
+                "nextExecutions", nextExecutions
+        ));
     }
 
     @GetMapping(path = "/{jobId}/executions", produces = MediaType.APPLICATION_JSON_VALUE)
